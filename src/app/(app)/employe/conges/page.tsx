@@ -18,12 +18,13 @@ import {
 import { useAuth } from "@/lib/auth";
 import {
   annualLeaveMinStartISO,
+  employeeLeaveTypeOptions,
   formatDate,
   leaveTypeLabel,
-  leaveTypeOptions,
   type LeaveType,
   leaveStatusLabel,
   statusBadgeClass,
+  todayISOLocal,
 } from "@/lib/format";
 import { printLeaveHistory } from "@/lib/pdfExport";
 
@@ -44,9 +45,7 @@ export default function CongesPage() {
   const requestLeave = useMutation(api.leaves.request);
   const updateLeave = useMutation(api.leaves.updateMyPendingRequest);
 
-  const [type, setType] = useState<LeaveType>(
-    leaveTypeOptions[0].value
-  );
+  const [type, setType] = useState<LeaveType>("maladie");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [reason, setReason] = useState("");
@@ -63,15 +62,22 @@ export default function CongesPage() {
     Math.round((balance / Math.max(quota, 1)) * 100)
   );
   const annualMinStart = useMemo(() => annualLeaveMinStartISO(), []);
-  const startMin = type === "annuel" ? annualMinStart : undefined;
+  const today = useMemo(() => todayISOLocal(), []);
+  const retroactive = Boolean(startDate && startDate < today);
   const previewDays = useMemo(
     () => leaveDaysPreview(startDate, endDate),
     [startDate, endDate]
   );
+  const reasonRequired = type === "autre" || retroactive;
 
   function onTypeChange(next: LeaveType) {
     setType(next);
-    if (next === "annuel" && startDate && startDate < annualMinStart) {
+    if (
+      next === "annuel" &&
+      startDate &&
+      startDate >= today &&
+      startDate < annualMinStart
+    ) {
       setStartDate("");
       setEndDate("");
     }
@@ -96,7 +102,11 @@ export default function CongesPage() {
         setSuccess("Demande modifiée");
       } else {
         await requestLeave({ token, type, startDate, endDate, reason });
-        setSuccess("Demande envoyée");
+        setSuccess(
+          retroactive
+            ? "Absence rétroactive envoyée — l'admin la clôturera s'il accepte le motif"
+            : "Demande envoyée"
+        );
       }
       setEditingLeaveId(null);
       setReason("");
@@ -123,7 +133,7 @@ export default function CongesPage() {
 
   function onCancelEdit() {
     setEditingLeaveId(null);
-    setType(leaveTypeOptions[0].value);
+    setType(employeeLeaveTypeOptions[0].value);
     setStartDate("");
     setEndDate("");
     setReason("");
@@ -197,15 +207,11 @@ export default function CongesPage() {
                     )
                   }
                 >
-                  {leaveTypeOptions.map((option) => (
+                  {(employeeLeaveTypeOptions ?? []).map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
-                  {editingLeaveId &&
-                  ["annuel", "maladie", "sans_solde"].includes(type) ? (
-                    <option value={type}>{leaveTypeLabel(type)}</option>
-                  ) : null}
                 </select>
               </Field>
 
@@ -215,7 +221,6 @@ export default function CongesPage() {
                     required
                     type="date"
                     className={inputClass}
-                    min={startMin}
                     value={startDate}
                     onChange={(e) => {
                       const next = e.target.value;
@@ -229,7 +234,7 @@ export default function CongesPage() {
                     required
                     type="date"
                     className={inputClass}
-                    min={startDate || startMin}
+                    min={startDate || undefined}
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                   />
@@ -244,13 +249,21 @@ export default function CongesPage() {
                   </>
                 ) : null}
               </p>
-              {type === "annuel" ? (
+              {type === "annuel" && !retroactive ? (
                 <p className="text-xs text-amber-700">
-                  Congé annuel : départ au plus tôt le{" "}
+                  Congé annuel planifié : départ au plus tôt le{" "}
                   {formatDate(annualMinStart)} (délai de 15 jours).
                 </p>
               ) : null}
-              {type !== "maladie" && type !== "sans_solde" ? (
+              {retroactive ? (
+                <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                  Absence déjà effectuée : la demande ira directement à la
+                  clôture. Un motif est obligatoire. L&apos;admin indiquera s&apos;il
+                  est acceptable, comme pour un retard au retour de congé
+                  (décompte du solde annuel, pas du salaire).
+                </p>
+              ) : null}
+              {!retroactive ? (
                 <p className="text-xs text-zinc-500">
                   Les jours demandés seront décomptés de votre solde annuel
                   (actuellement {balance} jour(s)).
@@ -258,10 +271,12 @@ export default function CongesPage() {
               ) : null}
 
               <Field
-                label={type === "autre" ? "Motif (obligatoire)" : "Motif (optionnel)"}
+                label={
+                  reasonRequired ? "Motif (obligatoire)" : "Motif (optionnel)"
+                }
               >
                 <textarea
-                  required={type === "autre"}
+                  required={reasonRequired}
                   className={inputClass}
                   rows={3}
                   value={reason}
@@ -318,9 +333,18 @@ export default function CongesPage() {
                           }`
                         : leaveTypeLabel(leave.type)}
                     </p>
-                    <Badge className={statusBadgeClass(leave.status)}>
-                      {leaveStatusLabel(leave.status)}
-                    </Badge>
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {leave.retroactive ? (
+                        <Badge className="bg-sky-50 text-sky-800">
+                          Rétroactive
+                        </Badge>
+                      ) : null}
+                      <Badge className={statusBadgeClass(leave.status)}>
+                        {leave.status === "APPROUVE" && leave.retroactive
+                          ? "À clôturer"
+                          : leaveStatusLabel(leave.status)}
+                      </Badge>
+                    </div>
                   </div>
                   <dl className="mt-2 space-y-1.5 text-sm">
                     <div className="flex justify-between gap-3">
@@ -422,9 +446,18 @@ export default function CongesPage() {
                           : `${leave.days} demandés`}
                       </td>
                       <td className="py-3 pr-3">
-                        <Badge className={statusBadgeClass(leave.status)}>
-                          {leaveStatusLabel(leave.status)}
-                        </Badge>
+                        <div className="flex flex-col gap-1">
+                          {leave.retroactive ? (
+                            <Badge className="bg-sky-50 text-sky-800">
+                              Rétroactive
+                            </Badge>
+                          ) : null}
+                          <Badge className={statusBadgeClass(leave.status)}>
+                            {leave.status === "APPROUVE" && leave.retroactive
+                              ? "À clôturer"
+                              : leaveStatusLabel(leave.status)}
+                          </Badge>
+                        </div>
                       </td>
                       <td className="max-w-[180px] py-3 text-zinc-600">
                         <p className="line-clamp-2">{leave.reason}</p>

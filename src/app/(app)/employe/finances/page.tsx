@@ -104,7 +104,27 @@ export default function FinancesPage() {
     setSuccess("");
     try {
       await confirmPaymentReceived({ token, orderId });
-      setSuccess("Réception du paiement confirmée");
+      try {
+        const emailResponse = await fetch("/api/payments/send-receipt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token, orderId }),
+        });
+        const emailResult = (await emailResponse.json()) as { error?: string };
+        if (!emailResponse.ok) {
+          setSuccess(
+            `Réception confirmée. Le reçu n'a pas pu être envoyé par email : ${emailResult.error ?? "erreur d'envoi"}.`
+          );
+        } else {
+          setSuccess(
+            "Réception du paiement confirmée. Le reçu a été envoyé par email (rh@ima.dz)."
+          );
+        }
+      } catch {
+        setSuccess(
+          "Réception confirmée. L'envoi du reçu par email a échoué."
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur");
     } finally {

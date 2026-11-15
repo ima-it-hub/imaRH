@@ -41,6 +41,7 @@ const leaveTypeValidator = v.union(
 function usesAnnualLeaveBalance(type: LeaveType) {
   return [
     "annuel",
+    "maladie",
     "evenements_familiaux",
     "mariage",
     "deces",
@@ -91,9 +92,7 @@ export function computeDeductedDays(
 
 /**
  * Split charged days between annual balance and salary.
- * - annual-balance leave types → all from balance
- * - maladie paid → nothing
- * - maladie unpaid → balance first, remainder from salary
+ * - annual-balance leave types (including maladie) → all from balance
  * - sans_solde → all from salary
  */
 export function splitLeaveCharges(args: {
@@ -106,19 +105,21 @@ export function splitLeaveCharges(args: {
   if (usesAnnualLeaveBalance(args.type)) {
     return { fromBalance: days, fromSalary: 0 };
   }
-  if (args.type === "maladie" && args.isPaid === true) {
-    return { fromBalance: 0, fromSalary: 0 };
-  }
-  if (args.type === "maladie" && args.isPaid === false) {
-    const fromBalance = Math.min(days, Math.max(0, args.annualBalance));
-    return { fromBalance, fromSalary: days - fromBalance };
-  }
   // Legacy unpaid leave behavior is retained for existing requests.
   if (args.type === "sans_solde") {
     return { fromBalance: 0, fromSalary: days };
   }
-  // maladie with isPaid unset — treat as paid (safe default)
-  return { fromBalance: 0, fromSalary: 0 };
+  return { fromBalance: days, fromSalary: 0 };
+}
+
+function isRetroactivePeriod(startDate: string) {
+  return startDate < todayISO();
+}
+
+function assertLeaveTypeAvailable(type: LeaveType) {
+  if (type === "sans_solde") {
+    throw new Error("Le type Sans solde n'est plus disponible");
+  }
 }
 
 function isValidISODate(value: string) {
@@ -247,9 +248,15 @@ export const request = mutation({
     if (user.role !== "employee") {
       throw new Error("Seuls les employés peuvent demander un congé");
     }
+    assertLeaveTypeAvailable(args.type);
     const reason = args.reason?.trim() ?? "";
-    if (args.type === "autre" && !reason) {
-      throw new Error("Le motif est obligatoire pour le type Autre");
+    const retroactive = isRetroactivePeriod(args.startDate);
+    if ((args.type === "autre" || retroactive) && !reason) {
+      throw new Error(
+        retroactive
+          ? "Le motif est obligatoire pour une absence déjà effectuée"
+          : "Le motif est obligatoire pour le type Autre"
+      );
     }
     if (args.endDate <= args.startDate) {
       throw new Error(
@@ -261,7 +268,7 @@ export const request = mutation({
     if (days < 1) {
       throw new Error("La période de congé doit compter au moins 1 jour");
     }
-    if (args.type === "annuel") {
+    if (args.type === "annuel" && !retroactive) {
       // 15 full days of notice → earliest start = today + 16 (Algiers)
       const minStart = addDaysISO(todayISO(), 16);
       if (args.startDate < minStart) {
@@ -279,6 +286,7 @@ export const request = mutation({
       throw new Error(`Solde insuffisant (${balance} jour(s) restant(s))`);
     }
 
+    const now = Date.now();
     const id = await ctx.db.insert("leaves", {
       employeeId: user._id,
       type: args.type,
@@ -286,11 +294,19 @@ export const request = mutation({
       endDate: args.endDate,
       days,
       reason,
-      status: "EN_ATTENTE",
+      status: retroactive ? "APPROUVE" : "EN_ATTENTE",
+      retroactive: retroactive || undefined,
       isPaid: args.type === "sans_solde" ? false : undefined,
       balanceDeducted: false,
-      createdAt: Date.now(),
+      createdAt: now,
+      treatedAt: retroactive ? now : undefined,
     });
+
+    if (retroactive) {
+      await recalculateLeaveAttendance(ctx, user._id, [
+        { startDate: args.startDate, endDate: args.endDate },
+      ]);
+    }
 
     const admins = (await ctx.db.query("users").collect()).filter(
       (u) => u.role === "admin" && u.isActive
@@ -299,8 +315,12 @@ export const request = mutation({
       await notify(
         ctx,
         admin._id,
-        "Nouvelle demande de congé",
-        `${user.name} a demandé ${days} jour(s) de congé (${leaveTypeLabel(args.type)}).${reason ? ` Motif : ${reason}` : ""}`
+        retroactive
+          ? "Absence rétroactive à clôturer"
+          : "Nouvelle demande de congé",
+        retroactive
+          ? `${user.name} justifie une absence déjà effectuée (${leaveTypeLabel(args.type)}, ${days} j, ${args.startDate} → ${args.endDate}). Motif : ${reason}`
+          : `${user.name} a demandé ${days} jour(s) de congé (${leaveTypeLabel(args.type)}).${reason ? ` Motif : ${reason}` : ""}`
       );
     }
 
@@ -331,9 +351,15 @@ export const updateMyPendingRequest = mutation({
     ) {
       throw new Error("Cette demande ne peut plus être modifiée");
     }
+    assertLeaveTypeAvailable(args.type);
     const reason = args.reason?.trim() ?? "";
-    if (args.type === "autre" && !reason) {
-      throw new Error("Le motif est obligatoire pour le type Autre");
+    const retroactive = isRetroactivePeriod(args.startDate);
+    if ((args.type === "autre" || retroactive) && !reason) {
+      throw new Error(
+        retroactive
+          ? "Le motif est obligatoire pour une absence déjà effectuée"
+          : "Le motif est obligatoire pour le type Autre"
+      );
     }
     if (
       !isValidISODate(args.startDate) ||
@@ -347,7 +373,7 @@ export const updateMyPendingRequest = mutation({
     if (days < 1) {
       throw new Error("La période de congé doit compter au moins 1 jour");
     }
-    if (args.type === "annuel") {
+    if (args.type === "annuel" && !retroactive) {
       const minStart = addDaysISO(todayISO(), 16);
       if (args.startDate < minStart && args.startDate !== leave.startDate) {
         throw new Error(
@@ -364,6 +390,7 @@ export const updateMyPendingRequest = mutation({
       throw new Error(`Solde insuffisant (${balance} jour(s) restant(s))`);
     }
 
+    const now = Date.now();
     await ctx.db.patch(leave._id, {
       type: args.type,
       startDate: args.startDate,
@@ -371,7 +398,20 @@ export const updateMyPendingRequest = mutation({
       days,
       reason,
       isPaid: args.type === "sans_solde" ? false : undefined,
+      ...(retroactive
+        ? {
+            status: "APPROUVE" as const,
+            retroactive: true,
+            treatedAt: now,
+          }
+        : {}),
     });
+
+    if (retroactive) {
+      await recalculateLeaveAttendance(ctx, user._id, [
+        { startDate: args.startDate, endDate: args.endDate },
+      ]);
+    }
 
     const admins = (await ctx.db.query("users").collect()).filter(
       (admin) => admin.role === "admin" && admin.isActive
@@ -380,8 +420,12 @@ export const updateMyPendingRequest = mutation({
       await notify(
         ctx,
         admin._id,
-        "Demande de congé modifiée",
-        `${user.name} a modifié sa demande de congé du ${args.startDate} au ${args.endDate}.`
+        retroactive
+          ? "Absence rétroactive à clôturer"
+          : "Demande de congé modifiée",
+        retroactive
+          ? `${user.name} a transformé sa demande en absence rétroactive (${args.startDate} → ${args.endDate}). Motif : ${reason}`
+          : `${user.name} a modifié sa demande de congé du ${args.startDate} au ${args.endDate}.`
       );
     }
     return await ctx.db.get(leave._id);
@@ -446,7 +490,11 @@ export const toClose = query({
         },
       });
     }
-    return result.sort((a, b) => (b.treatedAt ?? 0) - (a.treatedAt ?? 0));
+    return result.sort((a, b) => {
+      const retro = Number(Boolean(b.retroactive)) - Number(Boolean(a.retroactive));
+      if (retro !== 0) return retro;
+      return (b.treatedAt ?? 0) - (a.treatedAt ?? 0);
+    });
   },
 });
 
@@ -504,6 +552,7 @@ export const requestForEmployee = mutation({
     if (!employee || employee.role !== "employee" || employee.resignedAt) {
       throw new Error("Employé introuvable");
     }
+    assertLeaveTypeAvailable(args.type);
     const reason = args.reason?.trim() ?? "";
     if (args.type === "autre" && !reason) {
       throw new Error("Le motif est obligatoire pour le type Autre");
@@ -527,20 +576,9 @@ export const requestForEmployee = mutation({
       throw new Error(`Solde insuffisant (${balance} jour(s) restant(s))`);
     }
 
-    if (args.type === "maladie" && args.isPaid === undefined) {
-      throw new Error(
-        "Pour un congé maladie, choisissez payé ou non payé avant validation"
-      );
-    }
-
     const autoApprove = args.autoApprove !== false;
     const now = Date.now();
-    const isPaid =
-      args.type === "sans_solde"
-        ? false
-        : args.type === "maladie"
-          ? args.isPaid
-          : true;
+    const isPaid = args.type === "sans_solde" ? false : true;
 
     const id = await ctx.db.insert("leaves", {
       employeeId: args.employeeId,
@@ -557,19 +595,12 @@ export const requestForEmployee = mutation({
       treatedAt: autoApprove ? now : undefined,
     });
 
-    const paidNote =
-      args.type === "maladie"
-        ? args.isPaid
-          ? " (payé)"
-          : " (non payé)"
-        : "";
-
     await notify(
       ctx,
       args.employeeId,
       autoApprove ? "Congé enregistré" : "Demande de congé créée",
       autoApprove
-        ? `Un congé ${leaveTypeLabel(args.type)}${paidNote} du ${args.startDate} au ${args.endDate} (${days} j) a été créé par l'admin.${reason ? ` Motif : ${reason}` : ""}`
+        ? `Un congé ${leaveTypeLabel(args.type)} du ${args.startDate} au ${args.endDate} (${days} j) a été créé par l'admin.${reason ? ` Motif : ${reason}` : ""}`
         : `Une demande de congé ${leaveTypeLabel(args.type)} du ${args.startDate} au ${args.endDate} a été créée pour vous.${reason ? ` Motif : ${reason}` : ""}`
     );
 
@@ -967,14 +998,6 @@ export const decide = mutation({
       throw new Error("Cette demande a déjà été traitée");
     }
 
-    if (args.status === "APPROUVE" && leave.type === "maladie") {
-      if (args.isPaid === undefined) {
-        throw new Error(
-          "Choisissez si le congé maladie est payé ou non payé"
-        );
-      }
-    }
-
     if (args.status === "APPROUVE" && usesAnnualLeaveBalance(leave.type)) {
       const employee = await ctx.db.get(leave.employeeId);
       if (!employee) throw new Error("Employé introuvable");
@@ -990,11 +1013,7 @@ export const decide = mutation({
 
     const isPaid =
       args.status === "APPROUVE"
-        ? leave.type === "sans_solde"
-          ? false
-          : leave.type === "maladie"
-            ? args.isPaid
-            : true
+        ? leave.type !== "sans_solde"
         : leave.isPaid;
 
     await ctx.db.patch(args.leaveId, {
@@ -1006,13 +1025,9 @@ export const decide = mutation({
     });
 
     const paidLabel =
-      leave.type === "maladie" && args.status === "APPROUVE"
-        ? args.isPaid
-          ? " (payé — solde annuel non touché)"
-          : " (non payé — solde annuel puis salaire)"
-        : leave.type === "sans_solde" && args.status === "APPROUVE"
-          ? " (sans solde — déduit du salaire à la clôture)"
-          : "";
+      leave.type === "sans_solde" && args.status === "APPROUVE"
+        ? " (sans solde — déduit du salaire à la clôture)"
+        : "";
 
     await notify(
       ctx,
@@ -1039,6 +1054,8 @@ export const recordActualDates = mutation({
     delayStatus: v.optional(
       v.union(v.literal("ACCEPTABLE"), v.literal("NON_ACCEPTABLE"))
     ),
+    /** Required when closing a maladie leave that was not yet classified. */
+    isPaid: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     await requireAdminPage(ctx, args.token, "admin-conges");
@@ -1061,12 +1078,22 @@ export const recordActualDates = mutation({
     }
 
     const requestedDays = leave.days;
+    const needsReasonDecision = Boolean(leave.retroactive);
+
+    if (needsReasonDecision && !args.delayStatus) {
+      throw new Error(
+        "Choisissez si le motif de cette absence rétroactive est acceptable ou non"
+      );
+    }
 
     if (actualDays > requestedDays && !args.delayStatus) {
       throw new Error(
         "L'employé a pris plus de jours que demandé : choisissez si le retard est acceptable ou non"
       );
     }
+
+    const isPaid =
+      leave.type === "sans_solde" ? false : (leave.isPaid ?? true);
 
     const chargedDays = computeDeductedDays(
       requestedDays,
@@ -1096,12 +1123,14 @@ export const recordActualDates = mutation({
       (await annualLeaveBalanceForYear(ctx, employee, leaveYear)) +
       previouslyChargedBalance;
 
-    const { fromBalance, fromSalary } = splitLeaveCharges({
-      type: leave.type,
-      isPaid: leave.isPaid,
-      days: chargedDays,
-      annualBalance: balanceBefore,
-    });
+    const { fromBalance, fromSalary } = leave.retroactive
+      ? { fromBalance: chargedDays, fromSalary: 0 }
+      : splitLeaveCharges({
+          type: leave.type,
+          isPaid,
+          days: chargedDays,
+          annualBalance: balanceBefore,
+        });
 
     if (fromBalance > balanceBefore) {
       throw new Error(
@@ -1126,7 +1155,9 @@ export const recordActualDates = mutation({
       actualStartDate: args.actualStartDate,
       actualEndDate: args.actualEndDate,
       delayStatus:
-        actualDays > requestedDays ? args.delayStatus : undefined,
+        needsReasonDecision || actualDays > requestedDays
+          ? args.delayStatus
+          : undefined,
       deductedDays: fromBalance,
       balanceDeducted: fromBalance > 0,
       salaryDeductedDays: fromSalary,
@@ -1142,20 +1173,21 @@ export const recordActualDates = mutation({
     );
 
     const parts: string[] = [];
-    if (leave.type === "maladie" && leave.isPaid === true) {
-      parts.push("Maladie payée — aucun décompte");
-    } else {
-      if (fromBalance > 0) {
-        parts.push(`${fromBalance} j sur le solde annuel`);
-      }
-      if (fromSalary > 0) {
-        parts.push(
-          `${fromSalary} j déduits du salaire (${salaryDeductionAmount.toLocaleString("fr-DZ")} DZD)`
-        );
-      }
-      if (fromBalance === 0 && fromSalary === 0) {
-        parts.push("Aucun décompte");
-      }
+    if (leave.retroactive && args.delayStatus === "NON_ACCEPTABLE") {
+      parts.push("Motif non acceptable — même règle que le retard au retour");
+    } else if (leave.retroactive && args.delayStatus === "ACCEPTABLE") {
+      parts.push("Motif acceptable — jours réels décomptés du solde");
+    }
+    if (fromBalance > 0) {
+      parts.push(`${fromBalance} j sur le solde annuel`);
+    }
+    if (fromSalary > 0) {
+      parts.push(
+        `${fromSalary} j déduits du salaire (${salaryDeductionAmount.toLocaleString("fr-DZ")} DZD)`
+      );
+    }
+    if (fromBalance === 0 && fromSalary === 0) {
+      parts.push("Aucun décompte");
     }
 
     await notify(

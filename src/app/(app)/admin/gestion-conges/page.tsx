@@ -64,9 +64,6 @@ export default function AdminCongesPage() {
   const updateCompanyLeave = useMutation(api.leaves.updateCompanyLeave);
 
   const [responses, setResponses] = useState<Record<string, string>>({});
-  const [maladiePaid, setMaladiePaid] = useState<
-    Record<string, "" | "paid" | "unpaid">
-  >({});
   const [closeDrafts, setCloseDrafts] = useState<
     Record<
       string,
@@ -286,17 +283,9 @@ export default function AdminCongesPage() {
 
   async function onDecide(
     leaveId: Id<"leaves">,
-    status: "APPROUVE" | "REFUSE",
-    leaveType: LeaveType
+    status: "APPROUVE" | "REFUSE"
   ) {
     if (!token) return;
-    if (status === "APPROUVE" && leaveType === "maladie") {
-      const choice = maladiePaid[leaveId];
-      if (!choice) {
-        setError("Choisissez payé ou non payé pour ce congé maladie");
-        return;
-      }
-    }
     setError("");
     setMsg("");
     try {
@@ -305,10 +294,6 @@ export default function AdminCongesPage() {
         leaveId,
         status,
         adminResponse: responses[leaveId],
-        isPaid:
-          leaveType === "maladie" && status === "APPROUVE"
-            ? maladiePaid[leaveId] === "paid"
-            : undefined,
       });
       setMsg(
         status === "APPROUVE"
@@ -331,6 +316,13 @@ export default function AdminCongesPage() {
       draft.actualStartDate,
       draft.actualEndDate
     );
+    const leave = (toClose ?? []).find((row) => row._id === leaveId);
+    if (leave?.retroactive && !draft.delayStatus) {
+      setError(
+        "Choisissez si le motif de cette absence rétroactive est acceptable"
+      );
+      return;
+    }
     if (actual > requestedDays && !draft.delayStatus) {
       setError(
         "Jours réels > demande : choisissez si le retard est acceptable ou non"
@@ -357,7 +349,7 @@ export default function AdminCongesPage() {
     <RequireAuth page="admin-conges">
       <PageShell
         title="Gestion des congés"
-        description="Pour maladie : choisissez payé (aucun décompte) ou non payé (solde annuel puis salaire). Sans solde : déduit du salaire à la clôture."
+        description="Les jours de congé, y compris maladie, sont décomptés du solde annuel à la clôture."
       >
         {error ? (
           <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
@@ -413,31 +405,6 @@ export default function AdminCongesPage() {
                   </div>
                 </div>
                 <div className="min-w-[260px] space-y-2">
-                  {leave.type === "maladie" ? (
-                    <Field label="Maladie — payé ou non ?">
-                      <select
-                        className={inputClass}
-                        value={maladiePaid[leave._id] ?? ""}
-                        onChange={(e) =>
-                          setMaladiePaid((prev) => ({
-                            ...prev,
-                            [leave._id]: e.target.value as
-                              | ""
-                              | "paid"
-                              | "unpaid",
-                          }))
-                        }
-                      >
-                        <option value="">Choisir…</option>
-                        <option value="paid">
-                          Payé (solde annuel non touché)
-                        </option>
-                        <option value="unpaid">
-                          Non payé (solde puis salaire)
-                        </option>
-                      </select>
-                    </Field>
-                  ) : null}
                   {leave.type === "sans_solde" ? (
                     <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
                       Sans solde : les jours seront déduits du salaire à la
@@ -459,7 +426,7 @@ export default function AdminCongesPage() {
                     <PrimaryButton
                       type="button"
                       onClick={() =>
-                        onDecide(leave._id, "APPROUVE", leave.type)
+                        onDecide(leave._id, "APPROUVE")
                       }
                     >
                       Approuver
@@ -467,7 +434,7 @@ export default function AdminCongesPage() {
                     <SecondaryButton
                       type="button"
                       onClick={() =>
-                        onDecide(leave._id, "REFUSE", leave.type)
+                        onDecide(leave._id, "REFUSE")
                       }
                     >
                       Refuser
@@ -491,7 +458,9 @@ export default function AdminCongesPage() {
           Après retour de l&apos;employé, saisissez départ et retour. Le solde
           annuel n&apos;est décompté qu&apos;à cette étape. Si jours réels &gt;
           demande : retard acceptable = jours réels ; non acceptable = demande +
-          2 × jours en plus.
+          2 × jours en plus. Une absence rétroactive arrive ici : le motif
+          acceptable / non acceptable suit la même règle que le retard au
+          retour (pas de maladie payée/non payée, pas de déduction sur salaire).
         </p>
         <div className="mb-8 space-y-3">
           {(toClose ?? []).map((leave) => {
@@ -510,21 +479,17 @@ export default function AdminCongesPage() {
               actual,
               draft.delayStatus || undefined
             );
+            const showReasonDecision = Boolean(leave.retroactive) || over;
             return (
               <Card key={leave._id}>
                 <div className="space-y-3">
                   <div>
                     <p className="font-semibold text-zinc-900">
                       {leave.employee.name} · {leaveTypeLabel(leave.type)}
-                      {leave.type === "maladie"
-                        ? leave.isPaid === true
-                          ? " (payé)"
-                          : leave.isPaid === false
-                            ? " (non payé)"
-                            : ""
-                        : leave.type === "sans_solde"
-                          ? " → salaire"
-                          : ""}
+                      {leave.retroactive ? " · absence rétroactive" : ""}
+                      {!leave.retroactive && leave.type === "sans_solde"
+                        ? " → salaire"
+                        : ""}
                     </p>
                     <p className="text-sm text-zinc-500">
                       Demande : {leave.startDate} → {leave.endDate} (
@@ -574,8 +539,14 @@ export default function AdminCongesPage() {
                         }
                       />
                     </Field>
-                    {over ? (
-                      <Field label="Retard / jours en plus">
+                    {showReasonDecision ? (
+                      <Field
+                        label={
+                          leave.retroactive
+                            ? "Motif de l'absence"
+                            : "Retard / jours en plus"
+                        }
+                      >
                         <select
                           className={inputClass}
                           value={draft.delayStatus}
@@ -604,6 +575,7 @@ export default function AdminCongesPage() {
                       <p className="text-sm text-zinc-600">
                         Réels : <strong>{actual || "—"}</strong> j · À décompter
                         : <strong>{preview || "—"}</strong> j
+                        {leave.retroactive ? " (solde annuel)" : ""}
                       </p>
                       <PrimaryButton
                         type="button"
@@ -664,13 +636,6 @@ export default function AdminCongesPage() {
                               : ""
                           }`
                         : leaveTypeLabel(leave.type)}
-                      {leave.type === "maladie"
-                        ? leave.isPaid === true
-                          ? " · payé"
-                          : leave.isPaid === false
-                            ? " · non payé"
-                            : ""
-                        : ""}
                     </td>
                     <td className="py-3 pr-3 whitespace-nowrap text-zinc-600">
                       {leave.startDate} → {leave.endDate}
@@ -686,11 +651,15 @@ export default function AdminCongesPage() {
                           {leave.actualStartDate} → {leave.actualEndDate}
                           {leave.delayStatus === "NON_ACCEPTABLE" ? (
                             <span className="block text-xs text-amber-700">
-                              Retard ×2
+                              {leave.retroactive
+                                ? "Motif non acceptable"
+                                : "Retard ×2"}
                             </span>
                           ) : leave.delayStatus === "ACCEPTABLE" ? (
                             <span className="block text-xs text-zinc-400">
-                              Retard acceptable
+                              {leave.retroactive
+                                ? "Motif acceptable"
+                                : "Retard acceptable"}
                             </span>
                           ) : null}
                         </>

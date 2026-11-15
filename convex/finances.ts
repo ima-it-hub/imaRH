@@ -1164,3 +1164,38 @@ export const confirmPaymentReceived = mutation({
     return await ctx.db.get(order._id);
   },
 });
+
+export const receiptEmailPayload = query({
+  args: {
+    token: v.string(),
+    orderId: v.id("paymentOrders"),
+  },
+  handler: async (ctx, args) => {
+    const employee = await requireUser(ctx, args.token);
+    const order = await ctx.db.get(args.orderId);
+    if (!order) throw new Error("Demande de paiement introuvable");
+    if (employee.role === "employee" && order.employeeId !== employee._id) {
+      throw new Error("Demande de paiement introuvable");
+    }
+    if (employee.role !== "employee" && employee.role !== "admin") {
+      throw new Error("Accès refusé");
+    }
+    if (order.status !== "PAYE" || !order.confirmedAt || !order.receiptReference) {
+      throw new Error("Le reçu n'est pas encore disponible");
+    }
+    const recipient = await ctx.db.get(order.employeeId);
+    if (!recipient?.email) {
+      throw new Error("L'employé n'a pas d'adresse email");
+    }
+    return {
+      receiptReference: order.receiptReference,
+      employeeName: recipient.name,
+      employeeEmail: recipient.email,
+      type: order.type,
+      amount: order.amount,
+      requestedAt: order.requestedAt,
+      disbursedAt: order.disbursedAt,
+      confirmedAt: order.confirmedAt,
+    };
+  },
+});

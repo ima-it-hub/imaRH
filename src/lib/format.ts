@@ -55,8 +55,22 @@ export type LeaveType =
   | "maladie"
   | "sans_solde";
 
+export const employeeLeaveTypeOptions: {
+  value: LeaveType;
+  label: string;
+}[] = [
+  { value: "maladie", label: "Maladie / arrêt maladie" },
+  { value: "annuel", label: "Congé payé / annuel" },
+  { value: "evenements_familiaux", label: "Congé pour événements familiaux" },
+  { value: "mariage", label: "Congé pour mariage" },
+  { value: "deces", label: "Congé de décès / deuil" },
+  { value: "examen_formation", label: "Congé d'examen / formation" },
+  { value: "recuperation", label: "Récupération (RTT / Repos)" },
+  { value: "autre", label: "Autre" },
+];
+
 export function leaveTypeLabel(type: string) {
-  const option = leaveTypeOptions.find((item) => item.value === type);
+  const option = employeeLeaveTypeOptions.find((item) => item.value === type);
   if (option) return option.label;
   switch (type) {
     case "annuel":
@@ -82,6 +96,19 @@ export function leaveStatusLabel(status: string) {
       return "Clôturé";
     default:
       return status;
+  }
+}
+
+export function paymentTypeLabel(type: string) {
+  switch (type) {
+    case "SALAIRE_MENSUEL":
+      return "Salaire mensuel";
+    case "ACOMPTE":
+      return "Acompte";
+    case "PRIME":
+      return "Prime";
+    default:
+      return type;
   }
 }
 

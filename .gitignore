@@ -12,7 +12,7 @@
 
 # testing
 /coverage
-
+/Launch_imaRH.bat
 # next.js
 /.next/
 /out/

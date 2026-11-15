@@ -79,6 +79,7 @@ function WorkplaceSourceSelector({
 export default function AdminEmployesPage() {
   const { token, user } = useAuth();
   const [search, setSearch] = useState("");
+  const [showResignedEmployees, setShowResignedEmployees] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [username, setUsername] = useState("");
@@ -129,18 +130,25 @@ export default function AdminEmployesPage() {
   } | null>(null);
   const [stoppingDate, setStoppingDate] = useState(todayISOLocal());
 
-  const filtered = useMemo(() => {
+  const { filtered, resignedEmployees } = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (users ?? []).filter((u) => {
-      if (!q) return true;
-      return (
-        u.name.toLowerCase().includes(q) ||
-        u.username.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.department.toLowerCase().includes(q) ||
-        (u.workplace ?? "").toLowerCase().includes(q)
-      );
-    });
+    const matchesSearch = (u: NonNullable<typeof users>[number]) =>
+      !q ||
+      u.name.toLowerCase().includes(q) ||
+      u.username.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      u.department.toLowerCase().includes(q) ||
+      (u.workplace ?? "").toLowerCase().includes(q);
+    const resigned = (users ?? []).filter(
+      (u) => u.role === "employee" && u.resignedAt && matchesSearch(u)
+    );
+    const active = (users ?? []).filter(
+      (u) => !u.resignedAt && matchesSearch(u)
+    );
+    return {
+      filtered: active,
+      resignedEmployees: resigned,
+    };
   }, [users, search]);
 
   async function onCreate(e: FormEvent) {
@@ -256,7 +264,11 @@ export default function AdminEmployesPage() {
       const adjustmentPrefix =
         result.annualLeaveAdjustmentAmount >= 0 ? "+" : "−";
       setSuccess(
-        `Démission de ${resigningEmployee.name} enregistrée. Salaire final : ${moneyDZD(result.finalSalary)} (${result.workingDays} j). Régularisation congés : ${adjustmentPrefix}${moneyDZD(Math.abs(result.annualLeaveAdjustmentAmount))} (${result.annualLeaveAdjustmentDays} j).`
+        `Démission de ${resigningEmployee.name} enregistrée. Salaire final : ${moneyDZD(result.finalSalary)} (${result.workingDays} j). Régularisation congés : ${adjustmentPrefix}${moneyDZD(Math.abs(result.annualLeaveAdjustmentAmount))} (${result.annualLeaveAdjustmentDays} j).${
+          result.salaryAlreadyPaid
+            ? " Le salaire du mois était déjà payé : le solde a été ajusté selon les jours réellement travaillés."
+            : ""
+        }`
       );
       setResigningEmployee(null);
     } catch (err) {
@@ -282,7 +294,9 @@ export default function AdminEmployesPage() {
           <form onSubmit={onResign} className="space-y-4">
             <p className="text-sm text-zinc-600">
               Le salaire du mois et le solde de congés seront régularisés selon
-              cette date.
+              cette date. Si le salaire a déjà été validé ou payé, la démission
+              reste possible : le montant non encore versé est mis à jour, un
+              salaire déjà payé est compensé sur le solde.
             </p>
             <Field label="Dernier jour travaillé">
               <input
@@ -299,6 +313,42 @@ export default function AdminEmployesPage() {
             </PrimaryButton>
           </form>
         </Modal>
+        <Modal
+          open={showResignedEmployees}
+          onClose={() => setShowResignedEmployees(false)}
+          title={`Employés démissionnaires (${resignedEmployees.length})`}
+        >
+          <div className="space-y-2">
+            {resignedEmployees.map((employee) => (
+              <div
+                key={employee._id}
+                className="rounded-xl border border-zinc-200 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-zinc-900">
+                    {employee.name}
+                  </p>
+                  <Badge className="bg-red-50 text-red-700">Démission</Badge>
+                </div>
+                <p className="mt-1 text-sm text-zinc-500">
+                  {employee.department || "Sans département"}
+                  {employee.workplace ? ` · ${employee.workplace}` : ""}
+                </p>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Dernier jour travaillé :{" "}
+                  {employee.resignedAt
+                    ? formatDate(employee.resignedAt)
+                    : "—"}
+                </p>
+              </div>
+            ))}
+            {!resignedEmployees.length ? (
+              <p className="py-4 text-sm text-zinc-500">
+                Aucun employé démissionnaire ne correspond à la recherche.
+              </p>
+            ) : null}
+          </div>
+        </Modal>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <input
             className={inputClass + " max-w-md"}
@@ -306,6 +356,15 @@ export default function AdminEmployesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <SecondaryButton
+            type="button"
+            onClick={() => setShowResignedEmployees(true)}
+          >
+            Démissionnaires ({(users ?? []).filter(
+              (employee) =>
+                employee.role === "employee" && employee.resignedAt
+            ).length})
+          </SecondaryButton>
           <SecondaryButton
             type="button"
             onClick={async () => {
@@ -424,13 +483,13 @@ export default function AdminEmployesPage() {
               </Field>
               {role === "employee" ? (
                 <>
-                  <p className="text-sm text-zinc-500 sm:col-span-2">
+                  {/* <p className="text-sm text-zinc-500 sm:col-span-2">
                     Les objectifs et réalisations, ainsi que le recouvrement,
                     sont additionnés séparément depuis les lieux sélectionnés.
                     Sans lieu de réalisation, aucune prime ne sera calculée.
                     Sans lieu de recouvrement, l&apos;employé ne sera pas
                     responsable du recouvrement.
-                  </p>
+                  </p> */}
                   <div className="space-y-3 sm:col-span-2">
                     <WorkplaceSourceSelector
                       label="Objectifs et réalisations de ces lieux"
@@ -528,11 +587,11 @@ export default function AdminEmployesPage() {
                   <p className="mb-2 text-xs font-semibold uppercase text-zinc-500">
                     Pages visibles
                   </p>
-                  <p className="mb-2 text-xs text-zinc-500">
+                  {/* <p className="mb-2 text-xs text-zinc-500">
                     Les pages d&apos;administration sélectionnées donnent accès
                     à leurs actions. Seul un administrateur peut modifier ces
                     droits ou créer un compte admin.
-                  </p>
+                  </p> */}
                   <div className="space-y-2">
                     <p className="pt-1 text-xs font-semibold text-zinc-500">
                       Espace employé
@@ -960,10 +1019,10 @@ function EmployeeQuickEdit({
             </select>
           </Field>
           <div className="space-y-3 sm:col-span-2">
-            <p className="text-sm text-zinc-500">
+            {/* <p className="text-sm text-zinc-500">
               Les montants des lieux sélectionnés sont additionnés
               séparément pour les objectifs/réalisations et le recouvrement.
-            </p>
+            </p> */}
             <WorkplaceSourceSelector
               label="Objectifs et réalisations de ces lieux"
               workplaces={workplaces}

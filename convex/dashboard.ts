@@ -107,8 +107,26 @@ export const employeeHome = query({
   },
 });
 
+const MONTH_LABELS = [
+  "janv.",
+  "févr.",
+  "mars",
+  "avr.",
+  "mai",
+  "juin",
+  "juil.",
+  "août",
+  "sept.",
+  "oct.",
+  "nov.",
+  "déc.",
+];
+
 export const adminHome = query({
-  args: { token: v.string() },
+  args: {
+    token: v.string(),
+    year: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     await requireAdminPage(ctx, args.token, "admin-dashboard");
     const date = todayISO();
@@ -128,12 +146,17 @@ export const adminHome = query({
         ? 0
         : Math.round((presentCount / employees.length) * 100);
 
-    const pendingLeaves = (
+    const pendingQueue = await ctx.db
+      .query("leaves")
+      .withIndex("by_status", (q) => q.eq("status", "EN_ATTENTE"))
+      .collect();
+    const toCloseRetro = (
       await ctx.db
         .query("leaves")
-        .withIndex("by_status", (q) => q.eq("status", "EN_ATTENTE"))
+        .withIndex("by_status", (q) => q.eq("status", "APPROUVE"))
         .collect()
-    ).length;
+    ).filter((leave) => leave.retroactive && !leave.actualStartDate);
+    const pendingLeaves = pendingQueue.length + toCloseRetro.length;
 
     const pendingPayments = (
       await ctx.db
@@ -154,6 +177,106 @@ export const adminHome = query({
 
     const payroll = employees.reduce((sum, e) => sum + (e.baseSalary ?? 0), 0);
 
+    const [yearStr, monthStr] = date.slice(0, 7).split("-");
+    const currentYear = Number(yearStr);
+    const currentMonth = Number(monthStr);
+    const selectedYear = args.year ?? currentYear;
+
+    const [allSalaries, allBonuses, allDeductions, allSettlements, allOrders] =
+      await Promise.all([
+        ctx.db.query("salaries").collect(),
+        ctx.db.query("bonuses").collect(),
+        ctx.db.query("approvedLateDeductions").collect(),
+        ctx.db.query("annualLeaveSettlements").collect(),
+        ctx.db.query("paymentOrders").collect(),
+      ]);
+
+    const chartYears = new Set<number>([currentYear, selectedYear]);
+    for (const salary of allSalaries) chartYears.add(salary.year);
+    for (const bonus of allBonuses) {
+      if (bonus.year != null) chartYears.add(bonus.year);
+      else {
+        chartYears.add(
+          Number(todayISO(new Date(bonus.attributedAt)).slice(0, 4))
+        );
+      }
+    }
+
+    const monthKeys = Array.from({ length: 12 }, (_, index) => {
+      const month = index + 1;
+      return {
+        year: selectedYear,
+        month,
+        key: `${selectedYear}-${String(month).padStart(2, "0")}`,
+      };
+    });
+
+    const salaryByMonth: Record<string, number> = Object.fromEntries(
+      monthKeys.map((m) => [m.key, 0])
+    );
+    const primeByMonth: Record<string, number> = Object.fromEntries(
+      monthKeys.map((m) => [m.key, 0])
+    );
+
+    for (const salary of allSalaries) {
+      const key = `${salary.year}-${String(salary.month).padStart(2, "0")}`;
+      if (key in salaryByMonth) {
+        salaryByMonth[key] += Math.max(
+          0,
+          salary.baseSalary - (salary.leaveDeductions ?? 0)
+        );
+      }
+    }
+
+    for (const bonus of allBonuses) {
+      const [bonusYear, bonusMonth] =
+        bonus.year != null && bonus.month != null
+          ? [bonus.year, bonus.month]
+          : todayISO(new Date(bonus.attributedAt))
+              .slice(0, 7)
+              .split("-")
+              .map(Number);
+      const key = `${bonusYear}-${String(bonusMonth).padStart(2, "0")}`;
+      if (key in primeByMonth) {
+        primeByMonth[key] += bonus.amount;
+      }
+    }
+
+    const totalSalaries = allSalaries.reduce(
+      (sum, salary) =>
+        sum + Math.max(0, salary.baseSalary - (salary.leaveDeductions ?? 0)),
+      0
+    );
+    const currentPeriod = currentYear * 12 + currentMonth - 1;
+    const availableBonuses = allBonuses.reduce((sum, bonus) => {
+      const [bonusYear, bonusMonth] =
+        bonus.year != null && bonus.month != null
+          ? [bonus.year, bonus.month]
+          : todayISO(new Date(bonus.attributedAt))
+              .slice(0, 7)
+              .split("-")
+              .map(Number);
+      const bonusPeriod = bonusYear * 12 + bonusMonth - 1;
+      return currentPeriod - bonusPeriod >= 3 ? sum + bonus.amount : sum;
+    }, 0);
+    const totalLateDeductions = allDeductions.reduce(
+      (sum, deduction) => sum + deduction.amount,
+      0
+    );
+    const totalAnnualLeaveAdjustments = allSettlements.reduce(
+      (sum, settlement) => sum + settlement.amount,
+      0
+    );
+    const totalCredits =
+      totalSalaries +
+      availableBonuses -
+      totalLateDeductions +
+      totalAnnualLeaveAdjustments;
+    const paidOut = allOrders
+      .filter((order) => order.status === "PAYE")
+      .reduce((sum, order) => sum + order.amount, 0);
+    const employeeDebts = Math.max(0, totalCredits - paidOut);
+
     return {
       totalEmployees: employees.length,
       presenceRate,
@@ -161,6 +284,19 @@ export const adminHome = query({
       pendingLeaves,
       pendingPayments,
       monthlyPayroll: payroll,
+      employeeDebts,
+      chartYear: selectedYear,
+      chartYears: [...chartYears].sort((a, b) => b - a),
+      salaryByMonth: monthKeys.map((m) => ({
+        key: m.key,
+        label: MONTH_LABELS[m.month - 1],
+        amount: salaryByMonth[m.key] ?? 0,
+      })),
+      primeByMonth: monthKeys.map((m) => ({
+        key: m.key,
+        label: MONTH_LABELS[m.month - 1],
+        amount: primeByMonth[m.key] ?? 0,
+      })),
       significantLates: significantLates.sort(
         (a, b) => b.lateMinutes - a.lateMinutes
       ),
@@ -176,12 +312,17 @@ export const navPendingBadges = query({
     const badges: Record<string, number> = {};
 
     if (user.role === "admin") {
-      const pendingLeaves = (
+      const pendingQueue = await ctx.db
+        .query("leaves")
+        .withIndex("by_status", (q) => q.eq("status", "EN_ATTENTE"))
+        .collect();
+      const toCloseRetro = (
         await ctx.db
           .query("leaves")
-          .withIndex("by_status", (q) => q.eq("status", "EN_ATTENTE"))
+          .withIndex("by_status", (q) => q.eq("status", "APPROUVE"))
           .collect()
-      ).length;
+      ).filter((leave) => leave.retroactive && !leave.actualStartDate);
+      const pendingLeaves = pendingQueue.length + toCloseRetro.length;
 
       const pendingPayments = (
         await ctx.db

@@ -224,6 +224,8 @@ export default defineSchema({
       v.literal("CLOTURE")
     ),
     adminResponse: v.optional(v.string()),
+    /** True when the employee files after already being absent (goes straight to clôture). */
+    retroactive: v.optional(v.boolean()),
     /** Legacy leave types use this flag for their historical salary/balance rules. */
     isPaid: v.optional(v.boolean()),
     /** Actual dates entered by admin after return */

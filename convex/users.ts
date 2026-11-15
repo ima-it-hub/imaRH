@@ -664,15 +664,7 @@ export const resign = mutation({
         .withIndex("by_salary", (q) => q.eq("salaryId", existingSalary._id))
         .unique()
       : null;
-    if (
-      salaryOrder &&
-      salaryOrder.amount !== netPay &&
-      !["DEMANDE", "REJETE"].includes(salaryOrder.status)
-    ) {
-      throw new Error(
-        "Le salaire de ce mois a déjà été validé ou payé. Régularisez-le avant d'enregistrer la démission."
-      );
-    }
+    const salaryAlreadyPaid = salaryOrder?.status === "PAYE";
     const salaryFields = {
       baseSalary: proratedSalary.amount,
       contractualSalary: user.baseSalary ?? 0,
@@ -692,20 +684,24 @@ export const resign = mutation({
         year,
       });
     }
-    if (
-      salaryOrder &&
-      (salaryOrder.status === "DEMANDE" || salaryOrder.status === "REJETE") &&
-      salaryOrder.amount !== netPay
-    ) {
+    if (salaryOrder && salaryOrder.amount !== netPay && !salaryAlreadyPaid) {
       if (netPay <= 0) {
         await ctx.db.delete(salaryOrder._id);
-      } else {
+      } else if (
+        salaryOrder.status === "DEMANDE" ||
+        salaryOrder.status === "REJETE"
+      ) {
         await ctx.db.patch(salaryOrder._id, {
           amount: netPay,
           status: "DEMANDE",
           note: `Salaire final au ${args.stoppingDate}`,
           requestedAt: Date.now(),
           treatedAt: undefined,
+        });
+      } else {
+        await ctx.db.patch(salaryOrder._id, {
+          amount: netPay,
+          note: `Salaire final au ${args.stoppingDate}`,
         });
       }
     }
@@ -774,6 +770,7 @@ export const resign = mutation({
       workingDays: proratedSalary.daysWorked,
       annualLeaveAdjustmentDays: settlementDays,
       annualLeaveAdjustmentAmount: settlementAmount,
+      salaryAlreadyPaid,
     };
   },
 });
