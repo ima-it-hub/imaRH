@@ -146,6 +146,8 @@ export default defineSchema({
     lateMinutes: v.number(),
     morningLateMinutes: v.optional(v.number()),
     breakLateMinutes: v.optional(v.number()),
+    /** Minutes short of required duration after entry/break lateness (early leave). */
+    earlyLeaveMinutes: v.optional(v.number()),
     missingScans: v.optional(v.number()),
     /** Money deducted from solde for this day's delay */
     delayAmount: v.optional(v.number()),
@@ -284,6 +286,7 @@ export default defineSchema({
     amount: v.number(),
     morningLateMinutes: v.optional(v.number()),
     breakLateMinutes: v.optional(v.number()),
+    earlyLeaveMinutes: v.optional(v.number()),
     missingScans: v.optional(v.number()),
     approvedBy: v.id("users"),
     approvedAt: v.number(),

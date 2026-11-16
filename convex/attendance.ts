@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
 import {
   computeDelayAmount,
+  computeDelayMinutes,
   computeLateMinutes,
   computeWorkedMinutes,
   algiersLocalToUtcMs,
@@ -138,15 +139,8 @@ async function recalculateDay(
     isCompanyLeaveDay || isThursdayAlgiers(date) || settings.breakMinutes <= 0
       ? 2
       : 4;
-  const workStartMs = algiersLocalToUtcMs(
-    date,
-    settings.workStartHour,
-    settings.workStartMinute
-  );
-  const countedScans = [...scans]
-    .sort((a, b) => a - b)
-    .filter((scan) => scan >= workStartMs && scan <= workEndMs)
-    .slice(0, expectedScans);
+  // Keep early arrivals and late departures; lateness still uses official start.
+  const countedScans = [...scans].sort((a, b) => a - b).slice(0, expectedScans);
   const workedMinutes = computeWorkedMinutes(
     countedScans,
     Date.now(),
@@ -172,7 +166,23 @@ async function recalculateDay(
           )
         )
       : 0;
-  const autoDelay = morningLateMinutes + breakLateMinutes;
+  // Early leave / incomplete duration: count as lateness once the day is finished.
+  const dayComplete =
+    countedScans.length % 2 === 0 || Date.now() >= workEndMs;
+  const shortfallLateMinutes =
+    !isCompanyLeaveDay && countedScans.length > 0 && dayComplete
+      ? computeDelayMinutes(
+          workedMinutes,
+          requiredMinutes,
+          settings.lateToleranceMinutes
+        )
+      : 0;
+  const earlyLeaveMinutes = Math.max(
+    0,
+    shortfallLateMinutes - morningLateMinutes - breakLateMinutes
+  );
+  const autoDelay =
+    morningLateMinutes + breakLateMinutes + earlyLeaveMinutes;
   const lateMinutes = isCompanyLeaveDay
     ? 0
     : options?.lateMinutesOverride !== undefined
@@ -211,6 +221,8 @@ async function recalculateDay(
         : morningLateMinutes,
     breakLateMinutes:
       options?.lateMinutesOverride !== undefined ? 0 : breakLateMinutes,
+    earlyLeaveMinutes:
+      options?.lateMinutesOverride !== undefined ? 0 : earlyLeaveMinutes,
     missingScans: Math.max(0, expectedScans - sorted.length),
     delayAmount,
     lateAdjustedByAdmin: isCompanyLeaveDay
@@ -293,12 +305,6 @@ async function registerScanAt(
   const employee = await ctx.db.get(employeeId);
   if (!employee) throw new Error("Employé introuvable");
   const settings = await getEmployeeSettings(ctx, employee);
-  const workStartMs = algiersLocalToUtcMs(
-    date,
-    settings.workStartHour,
-    settings.workStartMinute
-  );
-  const workEndMs = await getWorkEndMsForDay(ctx, employeeId, date, settings);
   const companyHalfDay = await ctx.db
     .query("companyHalfDaySchedules")
     .withIndex("by_date", (q) => q.eq("date", date))
@@ -321,18 +327,14 @@ async function registerScanAt(
       ? 2
       : 4;
   const previous = getScans(existing)
-    .filter((scan) => scan >= workStartMs && scan <= workEndMs)
     .sort((a, b) => a - b)
     .slice(0, expectedScans);
   const action = (previous.length % 2 === 0
     ? "clock_in"
     : "clock_out") as "clock_in" | "clock_out";
 
-  if (
-    scanAt < workStartMs ||
-    scanAt > workEndMs ||
-    previous.length >= expectedScans
-  ) {
+  // Early entry and late exit are allowed; only block once the day's scans are complete.
+  if (previous.length >= expectedScans) {
     return {
       action,
       attendance: existing,
@@ -404,7 +406,7 @@ async function registerScan(ctx: MutationCtx, employeeId: Id<"users">) {
   });
   if (result.skipped) {
     throw new ConvexError(
-      "Le scan est hors des horaires prévus ou le nombre de scans attendu est atteint"
+      "Le nombre de scans attendu pour aujourd'hui est déjà atteint"
     );
   }
   return {
@@ -673,6 +675,7 @@ export const monthlyLateDeductionsForAdmin = query({
       const workdayAttendance = attendanceByEmployee.get(employee._id) ?? new Map();
       let morningLateMinutes = 0;
       let breakLateMinutes = 0;
+      let earlyLeaveMinutes = 0;
       let missingScans = 0;
       let calculatedLateAmount = 0;
       let totalRateableLateMinutes = 0;
@@ -718,7 +721,6 @@ export const monthlyLateDeductionsForAdmin = query({
           settingsForEmployee.workStartMinute
         );
         const scans = getScans(attendance ?? null)
-          .filter((scan) => scan >= workStartMs && scan <= workEndMs)
           .sort((a, b) => a - b)
           .slice(0, expectedScans);
         if (date < today || Date.now() >= workEndMs) {
@@ -749,18 +751,39 @@ export const monthlyLateDeductionsForAdmin = query({
             Math.ceil((scans[2] - returnThreshold) / 60000)
           );
         }
+        const dayRequired = requiredMinutesForDate(settingsForEmployee, date);
+        const dayWorked =
+          attendance?.workedMinutes ??
+          computeWorkedMinutes(scans, Date.now(), workEndMs);
+        const dayComplete =
+          scans.length % 2 === 0 || date < today || Date.now() >= workEndMs;
+        const dayShortfall =
+          scans.length > 0 && dayComplete
+            ? computeDelayMinutes(
+                dayWorked,
+                dayRequired,
+                settingsForEmployee.lateToleranceMinutes
+              )
+            : 0;
+        let dayEarlyLeaveMinutes = Math.max(
+          0,
+          dayShortfall - dayMorningLateMinutes - dayBreakLateMinutes
+        );
         if (attendance?.lateAdjustedByAdmin) {
           dayMorningLateMinutes = attendance.lateMinutes;
           dayBreakLateMinutes = 0;
+          dayEarlyLeaveMinutes = 0;
         }
         morningLateMinutes += dayMorningLateMinutes;
         breakLateMinutes += dayBreakLateMinutes;
-        const dayLateMinutes = dayMorningLateMinutes + dayBreakLateMinutes;
+        earlyLeaveMinutes += dayEarlyLeaveMinutes;
+        const dayLateMinutes =
+          dayMorningLateMinutes + dayBreakLateMinutes + dayEarlyLeaveMinutes;
         totalRateableLateMinutes += dayLateMinutes;
         calculatedLateAmount += computeDelayAmount(
           employee.baseSalary ?? 0,
           dayLateMinutes,
-          requiredMinutesForDate(settingsForEmployee, date),
+          dayRequired,
           settings.workingDaysPerMonth
         );
       }
@@ -776,6 +799,7 @@ export const monthlyLateDeductionsForAdmin = query({
         !approval &&
         morningLateMinutes === 0 &&
         breakLateMinutes === 0 &&
+        earlyLeaveMinutes === 0 &&
         missingScans === 0
       ) {
         continue;
@@ -787,9 +811,12 @@ export const monthlyLateDeductionsForAdmin = query({
           approval?.morningLateMinutes ?? morningLateMinutes,
         breakLateMinutes:
           approval?.breakLateMinutes ?? breakLateMinutes,
+        earlyLeaveMinutes:
+          approval?.earlyLeaveMinutes ?? earlyLeaveMinutes,
         lateMinutes:
           (approval?.morningLateMinutes ?? morningLateMinutes) +
-          (approval?.breakLateMinutes ?? breakLateMinutes),
+          (approval?.breakLateMinutes ?? breakLateMinutes) +
+          (approval?.earlyLeaveMinutes ?? earlyLeaveMinutes),
         missingScans: approval?.missingScans ?? missingScans,
         calculatedAmount,
         lateMinuteRate:
@@ -817,6 +844,7 @@ export const approveMonthlyLateDeduction = mutation({
     amount: v.number(),
     morningLateMinutes: v.number(),
     breakLateMinutes: v.number(),
+    earlyLeaveMinutes: v.optional(v.number()),
     missingScans: v.number(),
   },
   handler: async (ctx, args) => {
@@ -827,11 +855,14 @@ export const approveMonthlyLateDeduction = mutation({
     if (!Number.isFinite(args.amount) || args.amount < 0) {
       throw new Error("Montant de retenue invalide");
     }
+    const earlyLeaveMinutes = args.earlyLeaveMinutes ?? 0;
     if (
       !Number.isInteger(args.morningLateMinutes) ||
       args.morningLateMinutes < 0 ||
       !Number.isInteger(args.breakLateMinutes) ||
       args.breakLateMinutes < 0 ||
+      !Number.isInteger(earlyLeaveMinutes) ||
+      earlyLeaveMinutes < 0 ||
       !Number.isInteger(args.missingScans) ||
       args.missingScans < 0
     ) {
@@ -855,6 +886,7 @@ export const approveMonthlyLateDeduction = mutation({
       amount: args.amount,
       morningLateMinutes: args.morningLateMinutes,
       breakLateMinutes: args.breakLateMinutes,
+      earlyLeaveMinutes,
       missingScans: args.missingScans,
       approvedBy: admin._id,
       approvedAt: Date.now(),

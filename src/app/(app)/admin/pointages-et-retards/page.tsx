@@ -18,6 +18,7 @@ import {
 type MonthlyMetricDraft = {
   morningLateMinutes: string;
   breakLateMinutes: string;
+  earlyLeaveMinutes: string;
   missingScans: string;
 };
 
@@ -35,14 +36,7 @@ export default function AdminPointagesPage() {
     Record<string, string>
   >({});
   const [monthlyMetricDrafts, setMonthlyMetricDrafts] = useState<
-    Record<
-      string,
-      {
-        morningLateMinutes: string;
-        breakLateMinutes: string;
-        missingScans: string;
-      }
-    >
+    Record<string, MonthlyMetricDraft>
   >({});
   const [savingDeductionId, setSavingDeductionId] = useState<string | null>(
     null
@@ -87,6 +81,7 @@ export default function AdminPointagesPage() {
     currentAmount: number,
     currentMorningLateMinutes: number,
     currentBreakLateMinutes: number,
+    currentEarlyLeaveMinutes: number,
     currentMissingScans: number
   ) {
     if (!token || !periodYear || !periodMonth) return;
@@ -99,6 +94,9 @@ export default function AdminPointagesPage() {
     const breakLateMinutes = Number(
       metrics?.breakLateMinutes ?? currentBreakLateMinutes
     );
+    const earlyLeaveMinutes = Number(
+      metrics?.earlyLeaveMinutes ?? currentEarlyLeaveMinutes
+    );
     const missingScans = Number(
       metrics?.missingScans ?? currentMissingScans
     );
@@ -107,6 +105,8 @@ export default function AdminPointagesPage() {
       morningLateMinutes < 0 ||
       !Number.isInteger(breakLateMinutes) ||
       breakLateMinutes < 0 ||
+      !Number.isInteger(earlyLeaveMinutes) ||
+      earlyLeaveMinutes < 0 ||
       !Number.isInteger(missingScans) ||
       missingScans < 0 ||
       !Number.isFinite(amount) ||
@@ -127,6 +127,7 @@ export default function AdminPointagesPage() {
         amount,
         morningLateMinutes,
         breakLateMinutes,
+        earlyLeaveMinutes,
         missingScans,
       });
       setDeductionDrafts((drafts) => ({
@@ -154,7 +155,7 @@ export default function AdminPointagesPage() {
     <RequireAuth page="admin-pointages">
       <PageShell
         title="Pointages & Retards"
-        description="Les scans hors horaires sont ignorés. Les retards sont calculés séparément pour l'entrée et le retour de pause."
+        description="Les employés peuvent pointer avant l'heure d'entrée et après l'heure de sortie. Un départ anticipé (moins que la durée obligatoire) compte aussi comme retard."
       >
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <input
@@ -173,8 +174,8 @@ export default function AdminPointagesPage() {
                 Retenues mensuelles à valider
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
-                Vérifiez ou modifiez les retards du matin, les retards après
-                pause et les scans manquants avant de valider la retenue.
+                Vérifiez ou modifiez les retards du matin, après pause, les
+                départs anticipés et les scans manquants avant de valider.
               </p>
             </div>
             <label className="text-sm">
@@ -213,6 +214,7 @@ export default function AdminPointagesPage() {
                   <th className="pb-3 pr-3 text-left">Employé</th>
                   <th className="pb-3 pr-3 text-right">Matin (min)</th>
                   <th className="pb-3 pr-3 text-right">Après pause (min)</th>
+                  <th className="pb-3 pr-3 text-right">Départ anticipé</th>
                   <th className="pb-3 pr-3 text-right">Scans manquants</th>
                   <th className="pb-3 pr-3 text-right">Calculé</th>
                   <th className="pb-3 pr-3 text-left">Montant à valider</th>
@@ -227,7 +229,8 @@ export default function AdminPointagesPage() {
                   const editedAmount = metrics
                     ? Math.round(
                         (Number(metrics.morningLateMinutes) +
-                          Number(metrics.breakLateMinutes)) *
+                          Number(metrics.breakLateMinutes) +
+                          Number(metrics.earlyLeaveMinutes)) *
                           row.lateMinuteRate +
                           Math.floor(Number(metrics.missingScans) / 4) *
                             row.halfDayAmount
@@ -257,13 +260,16 @@ export default function AdminPointagesPage() {
                           }
                           onChange={(e) =>
                             updateMonthlyMetrics(draftKey, {
-                                morningLateMinutes: e.target.value,
-                                breakLateMinutes:
-                                  metrics?.breakLateMinutes ??
-                                  String(row.breakLateMinutes),
-                                missingScans:
-                                  metrics?.missingScans ??
-                                  String(row.missingScans),
+                              morningLateMinutes: e.target.value,
+                              breakLateMinutes:
+                                metrics?.breakLateMinutes ??
+                                String(row.breakLateMinutes),
+                              earlyLeaveMinutes:
+                                metrics?.earlyLeaveMinutes ??
+                                String(row.earlyLeaveMinutes ?? 0),
+                              missingScans:
+                                metrics?.missingScans ??
+                                String(row.missingScans),
                             })
                           }
                         />
@@ -281,13 +287,43 @@ export default function AdminPointagesPage() {
                           }
                           onChange={(e) =>
                             updateMonthlyMetrics(draftKey, {
-                                morningLateMinutes:
-                                  metrics?.morningLateMinutes ??
-                                  String(row.morningLateMinutes),
-                                breakLateMinutes: e.target.value,
-                                missingScans:
-                                  metrics?.missingScans ??
-                                  String(row.missingScans),
+                              morningLateMinutes:
+                                metrics?.morningLateMinutes ??
+                                String(row.morningLateMinutes),
+                              breakLateMinutes: e.target.value,
+                              earlyLeaveMinutes:
+                                metrics?.earlyLeaveMinutes ??
+                                String(row.earlyLeaveMinutes ?? 0),
+                              missingScans:
+                                metrics?.missingScans ??
+                                String(row.missingScans),
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="py-3 pr-3 text-right">
+                        <input
+                          aria-label={`Départ anticipé de ${row.employeeName} en minutes`}
+                          type="number"
+                          min={0}
+                          step={1}
+                          className="w-20 rounded-lg border border-zinc-200 px-2 py-1.5"
+                          value={
+                            metrics?.earlyLeaveMinutes ??
+                            String(row.earlyLeaveMinutes ?? 0)
+                          }
+                          onChange={(e) =>
+                            updateMonthlyMetrics(draftKey, {
+                              morningLateMinutes:
+                                metrics?.morningLateMinutes ??
+                                String(row.morningLateMinutes),
+                              breakLateMinutes:
+                                metrics?.breakLateMinutes ??
+                                String(row.breakLateMinutes),
+                              earlyLeaveMinutes: e.target.value,
+                              missingScans:
+                                metrics?.missingScans ??
+                                String(row.missingScans),
                             })
                           }
                         />
@@ -304,13 +340,16 @@ export default function AdminPointagesPage() {
                           }
                           onChange={(e) =>
                             updateMonthlyMetrics(draftKey, {
-                                morningLateMinutes:
-                                  metrics?.morningLateMinutes ??
-                                  String(row.morningLateMinutes),
-                                breakLateMinutes:
-                                  metrics?.breakLateMinutes ??
-                                  String(row.breakLateMinutes),
-                                missingScans: e.target.value,
+                              morningLateMinutes:
+                                metrics?.morningLateMinutes ??
+                                String(row.morningLateMinutes),
+                              breakLateMinutes:
+                                metrics?.breakLateMinutes ??
+                                String(row.breakLateMinutes),
+                              earlyLeaveMinutes:
+                                metrics?.earlyLeaveMinutes ??
+                                String(row.earlyLeaveMinutes ?? 0),
+                              missingScans: e.target.value,
                             })
                           }
                         />
@@ -361,6 +400,7 @@ export default function AdminPointagesPage() {
                               row.amount,
                               row.morningLateMinutes,
                               row.breakLateMinutes,
+                              row.earlyLeaveMinutes ?? 0,
                               row.missingScans
                             )
                           }
