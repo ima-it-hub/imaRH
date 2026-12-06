@@ -151,9 +151,19 @@ export default function FinancesPage() {
               try {
                 printFinanceHistory({
                   employeeName: user.name,
+                  openingBalance: balance?.totalOpeningBalance ?? 0,
+                  openingLeaveAmount: balance?.totalUnusedLeaveAmount ?? 0,
+                  leaveCompensation:
+                    (balance?.totalUnusedLeaveAmount ?? 0) +
+                    (annualLeaveSettlements ?? []).reduce(
+                      (sum, settlement) => sum + settlement.amount,
+                      0
+                    ),
+                  availableBalance: balance?.available ?? 0,
                   salaries: salaries ?? [],
                   bonuses: bonuses ?? [],
                   lateDeductions: lateDeductions ?? [],
+                  leaveSettlements: annualLeaveSettlements ?? [],
                   orders: orders ?? [],
                 });
               } catch (err) {

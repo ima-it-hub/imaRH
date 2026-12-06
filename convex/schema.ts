@@ -279,6 +279,17 @@ export default defineSchema({
     .index("by_employee", ["employeeId"])
     .index("by_employee_period", ["employeeId", "year", "month"]),
 
+  annualOpeningBalances: defineTable({
+    employeeId: v.id("users"),
+    year: v.number(),
+    amount: v.number(),
+    unusedLeaveAmount: v.optional(v.number()),
+    leaveAmountIncluded: v.optional(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_employee", ["employeeId"])
+    .index("by_employee_year", ["employeeId", "year"]),
+
   approvedLateDeductions: defineTable({
     employeeId: v.id("users"),
     month: v.number(),

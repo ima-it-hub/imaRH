@@ -172,11 +172,29 @@ export default function AdminOrdresPaiementPage() {
       return;
     }
     try {
+      const openingBalance =
+        employeeHistory.openingBalances.find(
+          (opening) => opening.year === employeeHistory.salaries[0]?.year
+        ) ?? employeeHistory.openingBalances[0];
+      const openingLeaveAmount =
+        openingBalance?.unusedLeaveAmount ??
+        openingBalance?.leaveAmountIncluded ??
+        0;
+      const leaveSettlementTotal =
+        employeeHistory.annualLeaveSettlements.reduce(
+          (sum, settlement) => sum + settlement.amount,
+          0
+        );
       printFinanceHistory({
         employeeName: employeeHistory.employee.name,
+        openingBalance: openingBalance?.amount ?? 0,
+        openingLeaveAmount,
+        leaveCompensation: openingLeaveAmount + leaveSettlementTotal,
+        availableBalance: employeeHistory.balance.available,
         salaries: employeeHistory.salaries,
         bonuses: employeeHistory.bonuses,
         lateDeductions: employeeHistory.lateDeductions,
+        leaveSettlements: employeeHistory.annualLeaveSettlements,
         orders: employeeHistory.orders,
       });
     } catch (err) {
@@ -300,6 +318,24 @@ export default function AdminOrdresPaiementPage() {
               <p>
                 Solde {employeeHistory.employee.name} :{" "}
                 <strong>{moneyDZD(employeeHistory.balance.available)}</strong>
+              </p>
+              <p>
+                Solde disponible de l'année précédente :{" "}
+                <strong>
+                  {moneyDZD(
+                    employeeHistory.openingBalances.reduce(
+                      (sum, opening) => sum + opening.amount,
+                      0
+                    )
+                  )}
+                </strong>
+              </p>
+              <p>
+                Solde de congés :{" "}
+                <strong>
+                  {employeeHistory.employee.annualLeaveBalance}/
+                  {employeeHistory.employee.annualLeaveQuota ?? 30} jours
+                </strong>
               </p>
               {employeeHistory.annualLeaveSettlements.map((settlement) => (
                 <p key={settlement._id}>

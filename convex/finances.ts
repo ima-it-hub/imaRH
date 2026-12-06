@@ -48,16 +48,20 @@ async function computeBalance(ctx: QueryCtx | MutationCtx, employeeId: Id<"users
     .query("salaries")
     .withIndex("by_employee", (q) => q.eq("employeeId", employeeId))
     .collect();
-  const bonuses = await ctx.db
+  const bonuses = (await ctx.db
     .query("bonuses")
     .withIndex("by_employee", (q) => q.eq("employeeId", employeeId))
-    .collect();
+    .collect()).filter((bonus) => bonus.title !== "Solde antérieur importé");
   const approvedDeductions = await ctx.db
     .query("approvedLateDeductions")
     .withIndex("by_employee", (q) => q.eq("employeeId", employeeId))
     .collect();
   const annualLeaveSettlements = await ctx.db
     .query("annualLeaveSettlements")
+    .withIndex("by_employee", (q) => q.eq("employeeId", employeeId))
+    .collect();
+  const openingBalances = await ctx.db
+    .query("annualOpeningBalances")
     .withIndex("by_employee", (q) => q.eq("employeeId", employeeId))
     .collect();
   const orders = await ctx.db
@@ -71,21 +75,10 @@ async function computeBalance(ctx: QueryCtx | MutationCtx, employeeId: Id<"users
     0
   );
   const totalBonuses = bonuses.reduce((sum, b) => sum + b.amount, 0);
-  const [currentYear, currentMonth] = todayISO()
-    .slice(0, 7)
-    .split("-")
-    .map(Number);
-  const currentPeriod = currentYear * 12 + currentMonth - 1;
   const availableBonuses = bonuses.reduce((sum, bonus) => {
-    const [bonusYear, bonusMonth] =
-      bonus.year != null && bonus.month != null
-        ? [bonus.year, bonus.month]
-        : todayISO(new Date(bonus.attributedAt))
-            .slice(0, 7)
-            .split("-")
-            .map(Number);
-    const bonusPeriod = bonusYear * 12 + bonusMonth - 1;
-    return currentPeriod - bonusPeriod >= 3 ? sum + bonus.amount : sum;
+    const releaseDate = new Date(bonus.attributedAt);
+    releaseDate.setUTCMonth(releaseDate.getUTCMonth() + 3);
+    return releaseDate.getTime() <= Date.now() ? sum + bonus.amount : sum;
   }, 0);
   const totalLateDeductions = approvedDeductions.reduce(
     (sum, deduction) => sum + deduction.amount,
@@ -95,7 +88,19 @@ async function computeBalance(ctx: QueryCtx | MutationCtx, employeeId: Id<"users
     (sum, settlement) => sum + settlement.amount,
     0
   );
+  const totalOpeningBalance = openingBalances.reduce(
+    (sum, opening) => sum + opening.amount,
+    0
+  );
+  const totalUnusedLeaveAmount = openingBalances.reduce(
+    (sum, opening) =>
+      sum +
+      (opening.unusedLeaveAmount ?? opening.leaveAmountIncluded ?? 0),
+    0
+  );
   const totalCredits =
+    totalOpeningBalance +
+    totalUnusedLeaveAmount +
     totalSalaries +
     availableBonuses -
     totalLateDeductions +
@@ -111,6 +116,8 @@ async function computeBalance(ctx: QueryCtx | MutationCtx, employeeId: Id<"users
   const available = Math.max(0, totalCredits - reservedOrPaid);
 
   return {
+    totalOpeningBalance,
+    totalUnusedLeaveAmount,
     totalSalaries,
     totalBonuses,
     availableBonuses,
@@ -584,6 +591,241 @@ async function syncSalaryPaymentOrder(
   return "created" as const;
 }
 
+export const importEmployeeTransactions = mutation({
+  args: {
+    token: v.string(),
+    employeeId: v.id("users"),
+    year: v.number(),
+    openingCredit: v.number(),
+    openingLeaveAmount: v.optional(v.number()),
+    rows: v.array(
+      v.object({
+        month: v.number(),
+        salary: v.number(),
+        prime: v.number(),
+        lateDeduction: v.number(),
+        withdrawal: v.number(),
+      })
+    ),
+  },
+  handler: async (ctx, args) => {
+    const admin = await requireAdminPage(ctx, args.token, "admin-salaires");
+
+    const employee = await ctx.db.get(args.employeeId);
+    if (!employee || employee.role !== "employee") {
+      throw new Error("Employé introuvable");
+    }
+    if (!Number.isInteger(args.year) || args.year < 2000) {
+      throw new Error("Année invalide");
+    }
+    if (args.openingCredit < 0) {
+      throw new Error("Solde antérieur invalide");
+    }
+    if (
+      args.openingLeaveAmount !== undefined &&
+      args.openingLeaveAmount < 0
+    ) {
+      throw new Error("Montant de congés invalide");
+    }
+
+    let salariesSaved = 0;
+    let primesSaved = 0;
+    let lateDeductionsSaved = 0;
+    let withdrawalsSaved = 0;
+
+    if (args.openingCredit > 0) {
+      const openingBonusRows = (
+        await ctx.db
+          .query("bonuses")
+          .withIndex("by_employee", (q) => q.eq("employeeId", args.employeeId))
+          .collect()
+      ).filter(
+        (row) =>
+          row.title === "Solde antérieur importé" &&
+          (row.year === args.year || row.year === args.year - 1)
+      );
+      for (const openingBonus of openingBonusRows) {
+        await ctx.db.delete(openingBonus._id);
+      }
+
+      const openingRows = await ctx.db
+        .query("annualOpeningBalances")
+        .withIndex("by_employee_year", (q) =>
+          q.eq("employeeId", args.employeeId).eq("year", args.year)
+        )
+        .collect();
+      if (openingRows.length) {
+        await ctx.db.patch(openingRows[0]._id, {
+          amount: args.openingCredit,
+          ...(args.openingLeaveAmount !== undefined
+            ? {
+                unusedLeaveAmount: args.openingLeaveAmount,
+                leaveAmountIncluded: undefined,
+              }
+            : {}),
+          updatedAt: Date.now(),
+        });
+        for (const duplicate of openingRows.slice(1)) {
+          await ctx.db.delete(duplicate._id);
+        }
+      } else {
+        await ctx.db.insert("annualOpeningBalances", {
+          employeeId: args.employeeId,
+          year: args.year,
+          amount: args.openingCredit,
+          unusedLeaveAmount: args.openingLeaveAmount,
+          updatedAt: Date.now(),
+        });
+      }
+    }
+
+    for (const row of args.rows) {
+      if (row.month < 1 || row.month > 12) {
+        throw new Error("Mois invalide");
+      }
+      if (
+        row.salary < 0 ||
+        row.prime < 0 ||
+        row.lateDeduction < 0 ||
+        row.withdrawal < 0
+      ) {
+        throw new Error("Montant historique invalide");
+      }
+
+      const existingSalary = await ctx.db
+        .query("salaries")
+        .withIndex("by_employee_period", (q) =>
+          q
+            .eq("employeeId", args.employeeId)
+            .eq("year", args.year)
+            .eq("month", row.month)
+        )
+        .unique();
+      const salaryPayload = {
+        baseSalary: row.salary,
+        contractualSalary: row.salary,
+        daysWorked: new Date(args.year, row.month, 0).getDate(),
+        daysInMonth: new Date(args.year, row.month, 0).getDate(),
+        lateDeductions: 0,
+        leaveDeductions: existingSalary?.leaveDeductions ?? 0,
+        netPay: row.salary,
+        month: row.month,
+        year: args.year,
+        updatedAt: Date.now(),
+      };
+      if (existingSalary) {
+        await ctx.db.patch(existingSalary._id, salaryPayload);
+      } else {
+        await ctx.db.insert("salaries", {
+          employeeId: args.employeeId,
+          ...salaryPayload,
+        });
+      }
+      salariesSaved += 1;
+
+      if (row.prime > 0) {
+        const primeRows = (
+          await ctx.db
+            .query("bonuses")
+            .withIndex("by_employee", (q) =>
+              q.eq("employeeId", args.employeeId)
+            )
+            .collect()
+        ).filter(
+          (bonus) =>
+            bonus.title === "Prime mensuelle importée" &&
+            bonus.month === row.month &&
+            bonus.year === args.year
+        );
+        const primePayload = {
+          employeeId: args.employeeId,
+          amount: row.prime,
+          title: "Prime mensuelle importée",
+          reason: "Import historique du relevé annuel",
+          attributedAt: Date.UTC(args.year, row.month - 1, 28),
+          month: row.month,
+          year: args.year,
+        };
+        if (primeRows.length) {
+          await ctx.db.patch(primeRows[0]._id, primePayload);
+          for (const duplicate of primeRows.slice(1)) {
+            await ctx.db.delete(duplicate._id);
+          }
+        } else {
+          await ctx.db.insert("bonuses", primePayload);
+        }
+        primesSaved += 1;
+      }
+
+      if (row.lateDeduction > 0) {
+        const existingLate = await ctx.db
+          .query("approvedLateDeductions")
+          .withIndex("by_employee_period", (q) =>
+            q
+              .eq("employeeId", args.employeeId)
+              .eq("year", args.year)
+              .eq("month", row.month)
+          )
+          .unique();
+        const latePayload = {
+          employeeId: args.employeeId,
+          month: row.month,
+          year: args.year,
+          amount: row.lateDeduction,
+          approvedBy: admin._id,
+          approvedAt: Date.UTC(args.year, row.month - 1, 28),
+        };
+        if (existingLate) {
+          await ctx.db.patch(existingLate._id, latePayload);
+        } else {
+          await ctx.db.insert("approvedLateDeductions", latePayload);
+        }
+        lateDeductionsSaved += 1;
+      }
+
+      if (row.withdrawal > 0) {
+        const note = `Retrait historique importé - ${String(row.month).padStart(2, "0")}/${args.year}`;
+        const withdrawalRows = (
+          await ctx.db
+            .query("paymentOrders")
+            .withIndex("by_employee", (q) =>
+              q.eq("employeeId", args.employeeId)
+            )
+            .collect()
+        ).filter((order) => order.note === note);
+        const timestamp = Date.UTC(args.year, row.month - 1, 28);
+        const withdrawalPayload = {
+          employeeId: args.employeeId,
+          type: "ACOMPTE" as const,
+          amount: row.withdrawal,
+          status: "PAYE" as const,
+          note,
+          requestedAt: timestamp,
+          treatedAt: timestamp,
+          disbursedAt: timestamp,
+          confirmedAt: timestamp,
+        };
+        if (withdrawalRows.length) {
+          await ctx.db.patch(withdrawalRows[0]._id, withdrawalPayload);
+          for (const duplicate of withdrawalRows.slice(1)) {
+            await ctx.db.delete(duplicate._id);
+          }
+        } else {
+          await ctx.db.insert("paymentOrders", withdrawalPayload);
+        }
+        withdrawalsSaved += 1;
+      }
+    }
+
+    return {
+      salariesSaved,
+      primesSaved,
+      lateDeductionsSaved,
+      withdrawalsSaved,
+    };
+  },
+});
+
 export const setSalariesBatch = mutation({
   args: {
     token: v.string(),
@@ -869,7 +1111,9 @@ export const employeeHistory = query({
         .query("bonuses")
         .withIndex("by_employee", (q) => q.eq("employeeId", args.employeeId))
         .collect()
-    ).sort((a, b) => b.attributedAt - a.attributedAt);
+    )
+      .filter((bonus) => bonus.title !== "Solde antérieur importé")
+      .sort((a, b) => b.attributedAt - a.attributedAt);
 
     const orders = (
       await ctx.db
@@ -887,9 +1131,14 @@ export const employeeHistory = query({
       .query("annualLeaveSettlements")
       .withIndex("by_employee", (q) => q.eq("employeeId", args.employeeId))
       .collect();
+    const openingBalances = await ctx.db
+      .query("annualOpeningBalances")
+      .withIndex("by_employee", (q) => q.eq("employeeId", args.employeeId))
+      .collect();
 
     return {
       employee: publicUser(employee),
+      openingBalances,
       salaries,
       bonuses,
       lateDeductions,

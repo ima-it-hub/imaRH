@@ -110,7 +110,7 @@ type MonthRow = {
   month: number;
   salary: number;
   prime: number;
-  availablePrime: number;
+  conges: number;
   reduction: number;
   retraits: number;
   solde: number;
@@ -133,6 +133,8 @@ function periodFromTs(ts: number) {
 }
 
 export function buildFinanceMonthRows(args: {
+  openingBalance?: number;
+  openingLeaveAmount?: number;
   salaries: Array<{
     month: number;
     year: number;
@@ -149,6 +151,10 @@ export function buildFinanceMonthRows(args: {
     month: number;
     year: number;
     amount: number;
+  }>;
+  leaveSettlements?: Array<{
+    amount: number;
+    createdAt: number;
   }>;
   orders: Array<{
     amount: number;
@@ -169,7 +175,7 @@ export function buildFinanceMonthRows(args: {
         month,
         salary: 0,
         prime: 0,
-        availablePrime: 0,
+        conges: 0,
         reduction: 0,
         retraits: 0,
         solde: 0,
@@ -189,8 +195,12 @@ export function buildFinanceMonthRows(args: {
     row.reduction += deduction.amount;
   }
 
-  const now = new Date();
-  const currentPeriod = now.getFullYear() * 12 + now.getMonth();
+  for (const settlement of args.leaveSettlements ?? []) {
+    const period = periodFromTs(settlement.createdAt);
+    const row = ensure(period.year, period.month);
+    row.conges += settlement.amount;
+  }
+
   for (const b of args.bonuses) {
     const period =
       b.year && b.month
@@ -198,16 +208,7 @@ export function buildFinanceMonthRows(args: {
         : periodFromTs(b.attributedAt);
     const row = ensure(period.year, period.month);
     row.prime += b.amount;
-
-    const releasePeriod = period.year * 12 + period.month - 1 + 3;
-    if (releasePeriod <= currentPeriod) {
-      const releaseYear = Math.floor(releasePeriod / 12);
-      const releaseMonth = (releasePeriod % 12) + 1;
-      ensure(releaseYear, releaseMonth).availablePrime += b.amount;
-    }
   }
-
-  ensure(now.getFullYear(), now.getMonth() + 1);
 
   for (const o of args.orders) {
     if (!["DEMANDE", "VALIDE", "A_CONFIRMER", "PAYE"].includes(o.status)) continue;
@@ -220,11 +221,12 @@ export function buildFinanceMonthRows(args: {
     a.year === b.year ? a.month - b.month : a.year - b.year
   );
 
-  // Running available balance: each line accumulates net from all prior months
-  let runningSolde = 0;
+  // The monthly report's running rest includes every attributed bonus.
+  let runningSolde =
+    (args.openingBalance ?? 0) + (args.openingLeaveAmount ?? 0);
   for (const row of rows) {
     const monthNet =
-      row.salary + row.availablePrime - row.reduction - row.retraits;
+      row.salary + row.prime + row.conges - row.reduction - row.retraits;
     runningSolde += monthNet;
     row.solde = runningSolde;
   }
@@ -234,6 +236,10 @@ export function buildFinanceMonthRows(args: {
 
 export function printFinanceHistory(args: {
   employeeName: string;
+  openingBalance?: number;
+  openingLeaveAmount?: number;
+  leaveCompensation?: number;
+  availableBalance?: number;
   salaries: Array<{
     month: number;
     year: number;
@@ -251,6 +257,10 @@ export function printFinanceHistory(args: {
     year: number;
     amount: number;
   }>;
+  leaveSettlements?: Array<{
+    amount: number;
+    createdAt: number;
+  }>;
   orders: Array<{
     amount: number;
     status: string;
@@ -262,22 +272,24 @@ export function printFinanceHistory(args: {
     (acc, row) => ({
       salary: acc.salary + row.salary,
       prime: acc.prime + row.prime,
+      conges: acc.conges + row.conges,
       reduction: acc.reduction + row.reduction,
       retraits: acc.retraits + row.retraits,
     }),
-    { salary: 0, prime: 0, reduction: 0, retraits: 0 }
+    { salary: 0, prime: 0, conges: 0, reduction: 0, retraits: 0 }
   );
   const finalSolde = rows.length > 0 ? rows[rows.length - 1].solde : 0;
 
   const bodyRows =
     rows.length === 0
-      ? `<tr><td colspan="6">Aucune donnée financière.</td></tr>`
+      ? `<tr><td colspan="7">Aucune donnée financière.</td></tr>`
       : rows
           .map(
             (row) => `<tr>
               <td>${escapeHtml(row.label)}</td>
               <td class="num">${escapeHtml(moneyDZD(row.salary))}</td>
               <td class="num">${escapeHtml(moneyDZD(row.prime))}</td>
+              <td class="num">${escapeHtml(moneyDZD(row.conges))}</td>
               <td class="num">${escapeHtml(`-${moneyDZD(row.reduction)}`)}</td>
               <td class="num">${escapeHtml(moneyDZD(row.retraits))}</td>
               <td class="num">${escapeHtml(moneyDZD(row.solde))}</td>
@@ -292,6 +304,7 @@ export function printFinanceHistory(args: {
           <td>Total</td>
           <td class="num">${escapeHtml(moneyDZD(totals.salary))}</td>
           <td class="num">${escapeHtml(moneyDZD(totals.prime))}</td>
+          <td class="num">${escapeHtml(moneyDZD(totals.conges))}</td>
           <td class="num">${escapeHtml(`-${moneyDZD(totals.reduction)}`)}</td>
           <td class="num">${escapeHtml(moneyDZD(totals.retraits))}</td>
           <td class="num">${escapeHtml(moneyDZD(finalSolde))}</td>
@@ -301,15 +314,29 @@ export function printFinanceHistory(args: {
   const html = `
     <h1>Historique financier</h1>
     <p class="meta">Généré le ${escapeHtml(generated)}</p>
+    <table class="info">
+      <tbody>
+        <tr>
+          <td><strong>Solde disponible de l'année précédente</strong></td>
+          <td class="num">${escapeHtml(moneyDZD(args.openingBalance ?? 0))}</td>
+        </tr>
+        <tr>
+          <td><strong>Congés non consommés</strong></td>
+          <td class="num">${escapeHtml(moneyDZD(args.leaveCompensation ?? 0))}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="foot">Les congés non consommés sont ajoutés au Rest une seule fois.</p>
     <table>
       <thead>
         <tr>
           <th>Mois</th>
           <th class="num">Salaire</th>
           <th class="num">Prime</th>
+          <th class="num">Congés</th>
           <th class="num">Retards</th>
           <th class="num">Retraits</th>
-          <th class="num">Solde disponible</th>
+          <th class="num">Rest</th>
         </tr>
       </thead>
       <tbody>
@@ -317,7 +344,8 @@ export function printFinanceHistory(args: {
         ${totalRow}
       </tbody>
     </table>
-    <p class="foot">Solde disponible = cumul (Salaire + primes devenues disponibles après 3 mois − Retards validés − Retraits)</p>
+    <p><strong>Solde disponible :</strong> ${escapeHtml(moneyDZD(args.availableBalance ?? finalSolde))}</p>
+    <p class="foot">Rest = solde antérieur disponible + congés non consommés + cumul (salaire + prime − retards − retraits). Le solde disponible exclut les primes dont le délai de disponibilité n'est pas écoulé.</p>
   `;
 
   printDocument("Historique financier", html);
