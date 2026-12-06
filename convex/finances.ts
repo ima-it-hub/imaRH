@@ -137,6 +137,135 @@ export const myBalance = query({
   },
 });
 
+export const myAnnualOpeningBalances = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, args.token);
+    return (
+      await ctx.db
+        .query("annualOpeningBalances")
+        .withIndex("by_employee", (q) => q.eq("employeeId", user._id))
+        .collect()
+    ).sort((a, b) => b.year - a.year);
+  },
+});
+
+export const myAnnualBalance = query({
+  args: { token: v.string(), year: v.number() },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, args.token);
+    if (!Number.isInteger(args.year) || args.year < 2000) {
+      throw new Error("Année invalide");
+    }
+
+    const [
+      salaries,
+      bonuses,
+      lateDeductions,
+      leaveSettlements,
+      orders,
+      yearOpeningBalances,
+    ] = await Promise.all([
+      ctx.db
+        .query("salaries")
+        .withIndex("by_employee", (q) => q.eq("employeeId", user._id))
+        .collect(),
+      ctx.db
+        .query("bonuses")
+        .withIndex("by_employee", (q) => q.eq("employeeId", user._id))
+        .collect(),
+      ctx.db
+        .query("approvedLateDeductions")
+        .withIndex("by_employee", (q) => q.eq("employeeId", user._id))
+        .collect(),
+      ctx.db
+        .query("annualLeaveSettlements")
+        .withIndex("by_employee", (q) => q.eq("employeeId", user._id))
+        .collect(),
+      ctx.db
+        .query("paymentOrders")
+        .withIndex("by_employee", (q) => q.eq("employeeId", user._id))
+        .collect(),
+      ctx.db
+        .query("annualOpeningBalances")
+        .withIndex("by_employee_year", (q) =>
+          q.eq("employeeId", user._id).eq("year", args.year)
+        )
+        .collect(),
+    ]);
+
+    const yearSalaries = salaries.filter((salary) => salary.year === args.year);
+    const yearBonuses = bonuses.filter(
+      (bonus) =>
+        bonus.title !== "Solde antérieur importé" &&
+        (bonus.year ?? new Date(bonus.attributedAt).getFullYear()) === args.year
+    );
+    const yearLateDeductions = lateDeductions.filter(
+      (deduction) => deduction.year === args.year
+    );
+    const yearLeaveSettlements = leaveSettlements.filter(
+      (settlement) =>
+        new Date(settlement.createdAt).getFullYear() === args.year
+    );
+    const yearOrders = orders.filter(
+      (order) => new Date(order.requestedAt).getFullYear() === args.year
+    );
+    const openingBalance = yearOpeningBalances.reduce(
+      (sum, row) => sum + row.amount,
+      0
+    );
+    const openingLeaveAmount = yearOpeningBalances.reduce(
+      (sum, row) =>
+        sum + (row.unusedLeaveAmount ?? row.leaveAmountIncluded ?? 0),
+      0
+    );
+    const totalSalaries = yearSalaries.reduce(
+      (sum, salary) =>
+        sum + Math.max(0, salary.baseSalary - (salary.leaveDeductions ?? 0)),
+      0
+    );
+    const totalBonuses = yearBonuses.reduce(
+      (sum, bonus) => sum + bonus.amount,
+      0
+    );
+    const availableBonuses = yearBonuses.reduce((sum, bonus) => {
+      const releaseDate = new Date(bonus.attributedAt);
+      releaseDate.setUTCMonth(releaseDate.getUTCMonth() + 3);
+      return releaseDate.getTime() <= Date.now() ? sum + bonus.amount : sum;
+    }, 0);
+    const totalLateDeductions = yearLateDeductions.reduce(
+      (sum, deduction) => sum + deduction.amount,
+      0
+    );
+    const totalLeaveAdjustments = yearLeaveSettlements.reduce(
+      (sum, settlement) => sum + settlement.amount,
+      0
+    );
+    const reservedOrPaid = yearOrders
+      .filter((order) =>
+        ["DEMANDE", "VALIDE", "A_CONFIRMER", "PAYE"].includes(order.status)
+      )
+      .reduce((sum, order) => sum + order.amount, 0);
+
+    return {
+      openingBalance,
+      openingLeaveAmount,
+      totalSalaries,
+      totalBonuses,
+      available: Math.max(
+        0,
+        openingBalance +
+          openingLeaveAmount +
+          totalSalaries +
+          availableBonuses -
+          totalLateDeductions +
+          totalLeaveAdjustments -
+          reservedOrPaid
+      ),
+    };
+  },
+});
+
 export const mySalaries = query({
   args: { token: v.string() },
   handler: async (ctx, args) => {

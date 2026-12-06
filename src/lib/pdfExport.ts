@@ -236,6 +236,7 @@ export function buildFinanceMonthRows(args: {
 
 export function printFinanceHistory(args: {
   employeeName: string;
+  year?: number;
   openingBalance?: number;
   openingLeaveAmount?: number;
   leaveCompensation?: number;
@@ -279,6 +280,10 @@ export function printFinanceHistory(args: {
     { salary: 0, prime: 0, conges: 0, reduction: 0, retraits: 0 }
   );
   const finalSolde = rows.length > 0 ? rows[rows.length - 1].solde : 0;
+  const title =
+    args.year === undefined
+      ? "Historique financier"
+      : `Historique financier — ${args.year}`;
 
   const bodyRows =
     rows.length === 0
@@ -312,7 +317,7 @@ export function printFinanceHistory(args: {
 
   const generated = new Date().toLocaleString("fr-DZ");
   const html = `
-    <h1>Historique financier</h1>
+    <h1>${escapeHtml(title)}</h1>
     <p class="meta">Généré le ${escapeHtml(generated)}</p>
     <table class="info">
       <tbody>
@@ -348,7 +353,7 @@ export function printFinanceHistory(args: {
     <p class="foot">Rest = solde antérieur disponible + congés non consommés + cumul (salaire + prime − retards − retraits). Le solde disponible exclut les primes dont le délai de disponibilité n'est pas écoulé.</p>
   `;
 
-  printDocument("Historique financier", html);
+  printDocument(title, html);
 }
 
 export function printPaymentReceipt(args: {

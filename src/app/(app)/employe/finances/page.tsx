@@ -26,9 +26,20 @@ import { printFinanceHistory } from "@/lib/pdfExport";
 
 export default function FinancesPage() {
   const { token, user } = useAuth();
+  const [selectedYear, setSelectedYear] = useState(
+    () => new Date().getFullYear()
+  );
   const balance = useQuery(api.finances.myBalance, token ? { token } : "skip");
   const salaries = useQuery(api.finances.mySalaries, token ? { token } : "skip");
   const bonuses = useQuery(api.finances.myBonuses, token ? { token } : "skip");
+  const openingBalances = useQuery(
+    api.finances.myAnnualOpeningBalances,
+    token ? { token } : "skip"
+  );
+  const annualBalance = useQuery(
+    api.finances.myAnnualBalance,
+    token ? { token, year: selectedYear } : "skip"
+  );
   const lateDeductions = useQuery(
     api.finances.myLateDeductions,
     token ? { token } : "skip"
@@ -60,7 +71,47 @@ export default function FinancesPage() {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const available = balance?.available ?? 0;
-  const totalLateDeductions = balance?.totalLateDeductions ?? 0;
+  const selectedSalaries = (salaries ?? []).filter(
+    (salary) => salary.year === selectedYear
+  );
+  const selectedBonuses = (bonuses ?? []).filter(
+    (bonus) =>
+      bonus.title !== "Solde antérieur importé" &&
+      (bonus.year ?? new Date(bonus.attributedAt).getFullYear()) === selectedYear
+  );
+  const selectedLateDeductions = (lateDeductions ?? []).filter(
+    (deduction) => deduction.year === selectedYear
+  );
+  const selectedLeaveSettlements = (annualLeaveSettlements ?? []).filter(
+    (settlement) =>
+      new Date(settlement.createdAt).getFullYear() === selectedYear
+  );
+  const selectedOrders = (orders ?? []).filter(
+    (order) => new Date(order.requestedAt).getFullYear() === selectedYear
+  );
+  const financeYears = Array.from(
+    new Set([
+      new Date().getFullYear(),
+      ...(salaries ?? []).map((salary) => salary.year),
+      ...(bonuses ?? []).map(
+        (bonus) =>
+          bonus.year ?? new Date(bonus.attributedAt).getFullYear()
+      ),
+      ...(lateDeductions ?? []).map((deduction) => deduction.year),
+      ...(annualLeaveSettlements ?? []).map((settlement) =>
+        new Date(settlement.createdAt).getFullYear()
+      ),
+      ...(orders ?? []).map((order) =>
+        new Date(order.requestedAt).getFullYear()
+      ),
+      ...(openingBalances ?? []).map((openingBalance) => openingBalance.year),
+    ])
+  ).sort((a, b) => b - a);
+  const selectedOpeningBalance = annualBalance?.openingBalance ?? 0;
+  const selectedOpeningLeaveAmount = annualBalance?.openingLeaveAmount ?? 0;
+  const selectedSalaryTotal = annualBalance?.totalSalaries ?? 0;
+  const selectedBonusTotal = annualBalance?.totalBonuses ?? 0;
+  const selectedYearAvailable = annualBalance?.available ?? 0;
 
   async function onRequest(e: FormEvent) {
     e.preventDefault();
@@ -139,32 +190,56 @@ export default function FinancesPage() {
         description="Consultez vos salaires, primes et solde disponible pour vos demandes de paiement."
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-zinc-500">
-            Imprimez le tableau mensuel (salaire, prime, réduction, retraits,
-            solde).
-          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm text-zinc-600">
+              <span className="mb-1 block">Année</span>
+              <select
+                className={inputClass}
+                value={selectedYear}
+                onChange={(event) => setSelectedYear(Number(event.target.value))}
+              >
+                {financeYears.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="pb-2 text-sm text-zinc-500">
+              Imprimez le tableau mensuel de l’année sélectionnée.
+            </p>
+          </div>
           <SecondaryButton
             type="button"
-            disabled={!user}
+            disabled={
+              !user ||
+              annualBalance === undefined ||
+              salaries === undefined ||
+              bonuses === undefined ||
+              lateDeductions === undefined ||
+              annualLeaveSettlements === undefined ||
+              orders === undefined
+            }
             onClick={() => {
               if (!user) return;
               try {
                 printFinanceHistory({
                   employeeName: user.name,
-                  openingBalance: balance?.totalOpeningBalance ?? 0,
-                  openingLeaveAmount: balance?.totalUnusedLeaveAmount ?? 0,
+                  year: selectedYear,
+                  openingBalance: selectedOpeningBalance,
+                  openingLeaveAmount: selectedOpeningLeaveAmount,
                   leaveCompensation:
-                    (balance?.totalUnusedLeaveAmount ?? 0) +
-                    (annualLeaveSettlements ?? []).reduce(
+                    selectedOpeningLeaveAmount +
+                    selectedLeaveSettlements.reduce(
                       (sum, settlement) => sum + settlement.amount,
                       0
                     ),
-                  availableBalance: balance?.available ?? 0,
-                  salaries: salaries ?? [],
-                  bonuses: bonuses ?? [],
-                  lateDeductions: lateDeductions ?? [],
-                  leaveSettlements: annualLeaveSettlements ?? [],
-                  orders: orders ?? [],
+                  availableBalance: selectedYearAvailable,
+                  salaries: selectedSalaries,
+                  bonuses: selectedBonuses,
+                  lateDeductions: selectedLateDeductions,
+                  leaveSettlements: selectedLeaveSettlements,
+                  orders: selectedOrders,
                 });
               } catch (err) {
                 setError(err instanceof Error ? err.message : "Impression impossible");
@@ -175,35 +250,19 @@ export default function FinancesPage() {
           </SecondaryButton>
         </div>
 
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard
             label="Solde disponible"
-            value={moneyDZD(available)}
+            value={moneyDZD(selectedYearAvailable)}
             hint="Inclut les primes à partir du troisième mois après leur attribution."
           />
           <StatCard
             label="Total salaires"
-            value={moneyDZD(balance?.totalSalaries ?? 0)}
+            value={moneyDZD(selectedSalaryTotal)}
           />
           <StatCard
             label="Total primes"
-            value={moneyDZD(balance?.totalBonuses ?? 0)}
-          />
-          <StatCard
-            label="Retenues pour retards"
-            value={
-              totalLateDeductions > 0
-                ? `-${moneyDZD(totalLateDeductions)}`
-                : moneyDZD(0)
-            }
-          />
-          <StatCard
-            label="Régularisation congés"
-            value={moneyDZD(balance?.totalAnnualLeaveAdjustments ?? 0)}
-          />
-          <StatCard
-            label="Déjà demandé / payé"
-            value={moneyDZD(balance?.reservedOrPaid ?? 0)}
+            value={moneyDZD(selectedBonusTotal)}
           />
         </div>
 
@@ -245,7 +304,7 @@ export default function FinancesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(salaries ?? []).map((s) => (
+                  {selectedSalaries.map((s) => (
                     <tr key={s._id} className="border-t border-zinc-100">
                       <td className="py-3">
                         {s.month}/{s.year}
@@ -261,8 +320,10 @@ export default function FinancesPage() {
                   ))}
                 </tbody>
               </table>
-              {!salaries?.length ? (
-                <p className="py-4 text-sm text-zinc-500">Aucun bulletin.</p>
+              {!selectedSalaries.length ? (
+                <p className="py-4 text-sm text-zinc-500">
+                  Aucun bulletin pour {selectedYear}.
+                </p>
               ) : null}
             </div>
           </Card>
@@ -271,7 +332,7 @@ export default function FinancesPage() {
         {tab === "retards" ? (
           <Card>
             <div className="space-y-3">
-              {(lateDeductions ?? []).map((row) => (
+              {selectedLateDeductions.map((row) => (
                 <div
                   key={row._id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-100 px-4 py-3"
@@ -290,9 +351,9 @@ export default function FinancesPage() {
                   </p>
                 </div>
               ))}
-              {!lateDeductions?.length ? (
+              {!selectedLateDeductions.length ? (
                 <p className="text-sm text-zinc-500">
-                  Aucune retenue pour retard.
+                  Aucune retenue pour retard en {selectedYear}.
                 </p>
               ) : null}
             </div>
@@ -302,7 +363,7 @@ export default function FinancesPage() {
         {tab === "conges" ? (
           <Card>
             <div className="space-y-3">
-              {(annualLeaveSettlements ?? []).map((settlement) => (
+              {selectedLeaveSettlements.map((settlement) => (
                 <div
                   key={settlement._id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 px-4 py-3"
@@ -328,9 +389,9 @@ export default function FinancesPage() {
                   </p>
                 </div>
               ))}
-              {!annualLeaveSettlements?.length ? (
+              {!selectedLeaveSettlements.length ? (
                 <p className="text-sm text-zinc-500">
-                  Aucune régularisation de congés.
+                  Aucune régularisation de congés en {selectedYear}.
                 </p>
               ) : null}
             </div>
@@ -340,7 +401,7 @@ export default function FinancesPage() {
         {tab === "primes" ? (
           <Card>
             <div className="space-y-3">
-              {(bonuses ?? []).map((b) => (
+              {selectedBonuses.map((b) => (
                 <div
                   key={b._id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 px-4 py-3"
@@ -353,8 +414,10 @@ export default function FinancesPage() {
                   </p>
                 </div>
               ))}
-              {!bonuses?.length ? (
-                <p className="text-sm text-zinc-500">Aucune prime.</p>
+              {!selectedBonuses.length ? (
+                <p className="text-sm text-zinc-500">
+                  Aucune prime en {selectedYear}.
+                </p>
               ) : null}
             </div>
           </Card>
@@ -367,7 +430,8 @@ export default function FinancesPage() {
                 Demander un paiement
               </h2>
               <p className="mt-2 rounded-xl bg-[#0088E8]/5 px-3 py-2 text-sm text-[#0088E8]">
-                Solde disponible : <strong>{moneyDZD(available)}</strong>
+                Solde disponible pour une demande :{" "}
+                <strong>{moneyDZD(available)}</strong>
               </p>
               <form onSubmit={onRequest} className="mt-4 space-y-3">
                 <Field label="Type">
@@ -425,7 +489,7 @@ export default function FinancesPage() {
                 Suivi des demandes
               </h2>
               <div className="space-y-3">
-                {(orders ?? []).map((o) => (
+                {selectedOrders.map((o) => (
                   <div
                     key={o._id}
                     className="flex items-center justify-between gap-3 rounded-xl border border-zinc-100 px-4 py-3"
@@ -460,8 +524,10 @@ export default function FinancesPage() {
                     ) : null}
                   </div>
                 ))}
-                {!orders?.length ? (
-                  <p className="text-sm text-zinc-500">Aucune demande.</p>
+                {!selectedOrders.length ? (
+                  <p className="text-sm text-zinc-500">
+                    Aucune demande en {selectedYear}.
+                  </p>
                 ) : null}
               </div>
             </Card>
