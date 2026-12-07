@@ -299,7 +299,6 @@ export default function FinancesPage() {
                   <tr>
                     <th className="pb-3 text-left">Période</th>
                     <th className="pb-3 text-left">Base</th>
-                    <th className="pb-3 text-left">Congés non payés</th>
                     <th className="pb-3 text-left">Net</th>
                   </tr>
                 </thead>
@@ -310,9 +309,6 @@ export default function FinancesPage() {
                         {s.month}/{s.year}
                       </td>
                       <td className="py-3">{moneyDZD(s.baseSalary)}</td>
-                      <td className="py-3">
-                        {moneyDZD(s.leaveDeductions ?? 0)}
-                      </td>
                       <td className="py-3 font-medium">
                         {moneyDZD(s.netPay ?? s.baseSalary)}
                       </td>

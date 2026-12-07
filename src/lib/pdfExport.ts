@@ -273,11 +273,10 @@ export function printFinanceHistory(args: {
     (acc, row) => ({
       salary: acc.salary + row.salary,
       prime: acc.prime + row.prime,
-      conges: acc.conges + row.conges,
       reduction: acc.reduction + row.reduction,
       retraits: acc.retraits + row.retraits,
     }),
-    { salary: 0, prime: 0, conges: 0, reduction: 0, retraits: 0 }
+    { salary: 0, prime: 0, reduction: 0, retraits: 0 }
   );
   const finalSolde = rows.length > 0 ? rows[rows.length - 1].solde : 0;
   const title =
@@ -287,14 +286,13 @@ export function printFinanceHistory(args: {
 
   const bodyRows =
     rows.length === 0
-      ? `<tr><td colspan="7">Aucune donnée financière.</td></tr>`
+      ? `<tr><td colspan="6">Aucune donnée financière.</td></tr>`
       : rows
           .map(
             (row) => `<tr>
               <td>${escapeHtml(row.label)}</td>
               <td class="num">${escapeHtml(moneyDZD(row.salary))}</td>
               <td class="num">${escapeHtml(moneyDZD(row.prime))}</td>
-              <td class="num">${escapeHtml(moneyDZD(row.conges))}</td>
               <td class="num">${escapeHtml(`-${moneyDZD(row.reduction)}`)}</td>
               <td class="num">${escapeHtml(moneyDZD(row.retraits))}</td>
               <td class="num">${escapeHtml(moneyDZD(row.solde))}</td>
@@ -309,7 +307,6 @@ export function printFinanceHistory(args: {
           <td>Total</td>
           <td class="num">${escapeHtml(moneyDZD(totals.salary))}</td>
           <td class="num">${escapeHtml(moneyDZD(totals.prime))}</td>
-          <td class="num">${escapeHtml(moneyDZD(totals.conges))}</td>
           <td class="num">${escapeHtml(`-${moneyDZD(totals.reduction)}`)}</td>
           <td class="num">${escapeHtml(moneyDZD(totals.retraits))}</td>
           <td class="num">${escapeHtml(moneyDZD(finalSolde))}</td>
@@ -338,7 +335,6 @@ export function printFinanceHistory(args: {
           <th>Mois</th>
           <th class="num">Salaire</th>
           <th class="num">Prime</th>
-          <th class="num">Congés</th>
           <th class="num">Retards</th>
           <th class="num">Retraits</th>
           <th class="num">Rest</th>
