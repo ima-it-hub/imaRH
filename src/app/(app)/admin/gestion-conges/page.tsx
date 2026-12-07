@@ -23,6 +23,10 @@ import {
   statusBadgeClass,
   type LeaveType,
 } from "@/lib/format";
+import {
+  printSelectedAdminLeaves,
+  type AdminLeavePrintItem,
+} from "@/lib/pdfExport";
 
 /** End/return date is not counted as leave. */
 function daysBetweenLocal(start: string, end: string) {
@@ -42,6 +46,65 @@ function previewDeducted(
   const extra = actual - requested;
   if (delay === "NON_ACCEPTABLE") return requested + extra * 2;
   return actual;
+}
+
+type LeaveSelectionSection = "pending" | "toClose" | "history";
+
+type AdminLeavePrintSource = {
+  _id: string;
+  employee: { name: string; email?: string | null };
+  type: LeaveType;
+  companyLeaveName?: string;
+  companyLeaveHalfDay?: boolean;
+  companyLeaveLeavingTime?: string;
+  startDate: string;
+  endDate: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
+  days: number;
+  deductedDays?: number;
+  salaryDeductedDays?: number;
+  status: string;
+  reason?: string;
+  adminResponse?: string;
+};
+
+function leaveSelectionKey(section: LeaveSelectionSection, leaveId: string) {
+  return `${section}:${leaveId}`;
+}
+
+function toAdminLeavePrintItem(
+  section: string,
+  leave: AdminLeavePrintSource
+): AdminLeavePrintItem {
+  const type = leave.companyLeaveName
+    ? `Collectif · ${leave.companyLeaveName}${
+        leave.companyLeaveHalfDay
+          ? ` · ½ journée${
+              leave.companyLeaveLeavingTime
+                ? ` · départ ${leave.companyLeaveLeavingTime}`
+                : ""
+            }`
+          : ""
+      }`
+    : leaveTypeLabel(leave.type);
+
+  return {
+    section,
+    employeeName: leave.employee.name,
+    employeeEmail: leave.employee.email ?? undefined,
+    type,
+    startDate: leave.startDate,
+    endDate: leave.endDate,
+    actualStartDate: leave.actualStartDate,
+    actualEndDate: leave.actualEndDate,
+    days: leave.days,
+    deductedDays: leave.deductedDays,
+    salaryDeductedDays: leave.salaryDeductedDays,
+    status: leaveStatusLabel(leave.status),
+    reason: leave.reason,
+    adminResponse: leave.adminResponse,
+  };
 }
 
 export default function AdminCongesPage() {
@@ -64,6 +127,9 @@ export default function AdminCongesPage() {
   const updateCompanyLeave = useMutation(api.leaves.updateCompanyLeave);
 
   const [responses, setResponses] = useState<Record<string, string>>({});
+  const [selectedLeaveKeys, setSelectedLeaveKeys] = useState<Set<string>>(
+    () => new Set()
+  );
   const [closeDrafts, setCloseDrafts] = useState<
     Record<
       string,
@@ -182,6 +248,34 @@ export default function AdminCongesPage() {
       ),
     [all]
   );
+  const selectedPrintLeaves = useMemo(() => {
+    const selected = new Map<string, AdminLeavePrintItem>();
+    const addSelected = (
+      section: LeaveSelectionSection,
+      sectionLabel: string,
+      leave: AdminLeavePrintSource
+    ) => {
+      if (
+        !selectedLeaveKeys.has(leaveSelectionKey(section, leave._id)) ||
+        selected.has(leave._id)
+      ) {
+        return;
+      }
+      selected.set(leave._id, toAdminLeavePrintItem(sectionLabel, leave));
+    };
+
+    for (const leave of pending ?? []) {
+      addSelected("pending", "File d'attente", leave);
+    }
+    for (const leave of toClose ?? []) {
+      addSelected("toClose", "À clôturer", leave);
+    }
+    for (const leave of history) {
+      addSelected("history", "Historique", leave);
+    }
+
+    return [...selected.values()];
+  }, [pending, toClose, history, selectedLeaveKeys]);
 
   function getCloseDraft(leaveId: string, startDate: string, endDate: string) {
     return (
@@ -345,6 +439,30 @@ export default function AdminCongesPage() {
     }
   }
 
+  function toggleLeaveSelection(
+    section: LeaveSelectionSection,
+    leaveId: string,
+    checked: boolean
+  ) {
+    setSelectedLeaveKeys((current) => {
+      const next = new Set(current);
+      const key = leaveSelectionKey(section, leaveId);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  function onPrintSelected() {
+    if (!selectedPrintLeaves.length) return;
+    setError("");
+    try {
+      printSelectedAdminLeaves(selectedPrintLeaves);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Impression impossible");
+    }
+  }
+
   return (
     <RequireAuth page="admin-conges">
       <PageShell
@@ -363,6 +481,16 @@ export default function AdminCongesPage() {
         ) : null}
 
         <div className="mb-6 flex flex-wrap justify-end gap-2">
+          <SecondaryButton
+            type="button"
+            disabled={!selectedPrintLeaves.length}
+            onClick={onPrintSelected}
+          >
+            Imprimer la sélection
+            {selectedPrintLeaves.length
+              ? ` (${selectedPrintLeaves.length})`
+              : ""}
+          </SecondaryButton>
           <SecondaryButton
             type="button"
             onClick={() => {
@@ -384,24 +512,41 @@ export default function AdminCongesPage() {
           {(pending ?? []).map((leave) => (
             <Card key={leave._id}>
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-zinc-900">
-                    {leave.employee.name}
-                  </p>
-                  <p className="text-sm text-zinc-500">
-                    {leaveTypeLabel(leave.type)} · {leave.days} jour(s) demandés · solde{" "}
-                    {leave.employee.annualLeaveBalance}
-                  </p>
-                  <p className="mt-1 text-sm text-zinc-600">
-                    Demandé : {leave.startDate} → {leave.endDate}
-                  </p>
-                  <div className="mt-3 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                      Remarque / motif de l&apos;employé
+                <div className="flex min-w-0 flex-1 gap-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+                    aria-label={`Sélectionner le congé de ${leave.employee.name} dans la file d'attente`}
+                    checked={selectedLeaveKeys.has(
+                      leaveSelectionKey("pending", leave._id)
+                    )}
+                    onChange={(e) =>
+                      toggleLeaveSelection(
+                        "pending",
+                        leave._id,
+                        e.target.checked
+                      )
+                    }
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-zinc-900">
+                      {leave.employee.name}
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-800">
-                      {leave.reason || "—"}
+                    <p className="text-sm text-zinc-500">
+                      {leaveTypeLabel(leave.type)} · {leave.days} jour(s) demandés · solde{" "}
+                      {leave.employee.annualLeaveBalance}
                     </p>
+                    <p className="mt-1 text-sm text-zinc-600">
+                      Demandé : {leave.startDate} → {leave.endDate}
+                    </p>
+                    <div className="mt-3 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                        Remarque / motif de l&apos;employé
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-800">
+                        {leave.reason || "—"}
+                      </p>
+                    </div>
                   </div>
                 </div>
                 <div className="min-w-[260px] space-y-2">
@@ -454,14 +599,14 @@ export default function AdminCongesPage() {
         <h2 className="mb-3 text-lg font-semibold text-zinc-900">
           À clôturer (dates réelles)
         </h2>
-        <p className="mb-3 text-sm text-zinc-500">
+        {/* <p className="mb-3 text-sm text-zinc-500">
           Après retour de l&apos;employé, saisissez départ et retour. Le solde
           annuel n&apos;est décompté qu&apos;à cette étape. Si jours réels &gt;
           demande : retard acceptable = jours réels ; non acceptable = demande +
           2 × jours en plus. Une absence rétroactive arrive ici : le motif
           acceptable / non acceptable suit la même règle que le retard au
           retour (pas de maladie payée/non payée, pas de déduction sur salaire).
-        </p>
+        </p> */}
         <div className="mb-8 space-y-3">
           {(toClose ?? []).map((leave) => {
             const draft = getCloseDraft(
@@ -483,26 +628,43 @@ export default function AdminCongesPage() {
             return (
               <Card key={leave._id}>
                 <div className="space-y-3">
-                  <div>
-                    <p className="font-semibold text-zinc-900">
-                      {leave.employee.name} · {leaveTypeLabel(leave.type)}
-                      {leave.retroactive ? " · absence rétroactive" : ""}
-                      {!leave.retroactive && leave.type === "sans_solde"
-                        ? " → salaire"
-                        : ""}
-                    </p>
-                    <p className="text-sm text-zinc-500">
-                      Demande : {leave.startDate} → {leave.endDate} (
-                      {leave.days} j) · solde{" "}
-                      {leave.employee.annualLeaveBalance}
-                    </p>
-                    <div className="mt-2 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                        Remarque employé
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+                      aria-label={`Sélectionner le congé de ${leave.employee.name} à clôturer`}
+                      checked={selectedLeaveKeys.has(
+                        leaveSelectionKey("toClose", leave._id)
+                      )}
+                      onChange={(e) =>
+                        toggleLeaveSelection(
+                          "toClose",
+                          leave._id,
+                          e.target.checked
+                        )
+                      }
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-zinc-900">
+                        {leave.employee.name} · {leaveTypeLabel(leave.type)}
+                        {leave.retroactive ? " · absence rétroactive" : ""}
+                        {!leave.retroactive && leave.type === "sans_solde"
+                          ? " → salaire"
+                          : ""}
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-800">
-                        {leave.reason || "—"}
+                      <p className="text-sm text-zinc-500">
+                        Demande : {leave.startDate} → {leave.endDate} (
+                        {leave.days} j) · solde{" "}
+                        {leave.employee.annualLeaveBalance}
                       </p>
+                      <div className="mt-2 rounded-xl border border-zinc-100 bg-zinc-50 px-3 py-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                          Remarque employé
+                        </p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-800">
+                          {leave.reason || "—"}
+                        </p>
+                      </div>
                     </div>
                   </div>
 
@@ -604,6 +766,7 @@ export default function AdminCongesPage() {
             <table className="min-w-full text-sm">
               <thead className="text-xs uppercase text-zinc-500">
                 <tr>
+                  <th className="pb-3 pr-3 text-left">Sélection</th>
                   <th className="pb-3 pr-3 text-left">Employé</th>
                   <th className="pb-3 pr-3 text-left">Type</th>
                   <th className="pb-3 pr-3 text-left">Demande</th>
@@ -616,6 +779,23 @@ export default function AdminCongesPage() {
               <tbody>
                 {history.map((leave) => (
                   <tr key={leave._id} className="border-t border-zinc-100">
+                    <td className="py-3 pr-3">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+                        aria-label={`Sélectionner le congé de ${leave.employee.name} dans l'historique`}
+                        checked={selectedLeaveKeys.has(
+                          leaveSelectionKey("history", leave._id)
+                        )}
+                        onChange={(e) =>
+                          toggleLeaveSelection(
+                            "history",
+                            leave._id,
+                            e.target.checked
+                          )
+                        }
+                      />
+                    </td>
                     <td className="py-3 pr-3">
                       <p className="font-medium text-zinc-900">
                         {leave.employee.name}

@@ -48,7 +48,7 @@ export default function AdminDashboardPage() {
           <StatCard
             label="Dettes envers les employés"
             value={moneyDZD(data?.employeeDebts ?? 0)}
-            hint="Soldes encore dus (crédits moins paiements déjà versés)"
+            hint="Somme du Rest des employés pour l'année sélectionnée"
           />
         </div>
 

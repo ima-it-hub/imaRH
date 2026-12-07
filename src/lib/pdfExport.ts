@@ -455,6 +455,91 @@ export function printLeaveHistory(args: {
   printDocument("Historique des congés", html);
 }
 
+export type AdminLeavePrintItem = {
+  section: string;
+  employeeName: string;
+  employeeEmail?: string;
+  type: string;
+  startDate: string;
+  endDate: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
+  days: number;
+  deductedDays?: number;
+  salaryDeductedDays?: number;
+  status: string;
+  reason?: string;
+  adminResponse?: string;
+};
+
+export function printSelectedAdminLeaves(leaves: AdminLeavePrintItem[]) {
+  if (leaves.length === 0) {
+    throw new Error("Sélectionnez au moins un congé à imprimer.");
+  }
+
+  const generated = new Date().toLocaleString("fr-DZ");
+  const bodyRows = leaves
+    .map((leave) => {
+      const actualDates =
+        leave.actualStartDate && leave.actualEndDate
+          ? `${escapeHtml(leave.actualStartDate)} → ${escapeHtml(leave.actualEndDate)}`
+          : "—";
+      const dayDetails = [
+        `${leave.days} j demandé(s)`,
+        (leave.deductedDays ?? 0) > 0
+          ? `${leave.deductedDays} j décompté(s) du solde`
+          : "",
+        (leave.salaryDeductedDays ?? 0) > 0
+          ? `${leave.salaryDeductedDays} j décompté(s) du salaire`
+          : "",
+      ]
+        .filter(Boolean)
+        .map(escapeHtml)
+        .join("<br/>");
+      const details = [
+        leave.reason || "—",
+        leave.adminResponse ? `Réponse : ${leave.adminResponse}` : "",
+      ]
+        .filter(Boolean)
+        .map(escapeHtml)
+        .join("<br/>");
+
+      return `<tr>
+        <td>${escapeHtml(leave.section)}<br/><strong>${escapeHtml(leave.status)}</strong></td>
+        <td><strong>${escapeHtml(leave.employeeName)}</strong>${
+          leave.employeeEmail
+            ? `<br/><span>${escapeHtml(leave.employeeEmail)}</span>`
+            : ""
+        }</td>
+        <td>${escapeHtml(leave.type)}</td>
+        <td>${escapeHtml(leave.startDate)} → ${escapeHtml(leave.endDate)}<br/><span>Réel : ${actualDates}</span></td>
+        <td>${dayDetails}</td>
+        <td>${details}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const html = `
+    <h1>Congés sélectionnés</h1>
+    <p class="meta">Généré le ${escapeHtml(generated)} · ${leaves.length} congé(s)</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Section / statut</th>
+          <th>Employé</th>
+          <th>Type</th>
+          <th>Dates demandées / réelles</th>
+          <th>Jours</th>
+          <th>Motif / réponse</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+  `;
+
+  printDocument("Congés sélectionnés", html);
+}
+
 /** @deprecated kept for older imports */
 export const downloadFinanceHistoryPdf = printFinanceHistory;
 /** @deprecated kept for older imports */

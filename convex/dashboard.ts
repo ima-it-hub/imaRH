@@ -177,19 +177,24 @@ export const adminHome = query({
 
     const payroll = employees.reduce((sum, e) => sum + (e.baseSalary ?? 0), 0);
 
-    const [yearStr, monthStr] = date.slice(0, 7).split("-");
-    const currentYear = Number(yearStr);
-    const currentMonth = Number(monthStr);
+    const currentYear = Number(date.slice(0, 4));
     const selectedYear = args.year ?? currentYear;
 
-    const [allSalaries, allBonuses, allDeductions, allSettlements, allOrders] =
-      await Promise.all([
-        ctx.db.query("salaries").collect(),
-        ctx.db.query("bonuses").collect(),
-        ctx.db.query("approvedLateDeductions").collect(),
-        ctx.db.query("annualLeaveSettlements").collect(),
-        ctx.db.query("paymentOrders").collect(),
-      ]);
+    const [
+      allSalaries,
+      allBonuses,
+      allDeductions,
+      allSettlements,
+      allOrders,
+      allOpeningBalances,
+    ] = await Promise.all([
+      ctx.db.query("salaries").collect(),
+      ctx.db.query("bonuses").collect(),
+      ctx.db.query("approvedLateDeductions").collect(),
+      ctx.db.query("annualLeaveSettlements").collect(),
+      ctx.db.query("paymentOrders").collect(),
+      ctx.db.query("annualOpeningBalances").collect(),
+    ]);
 
     const chartYears = new Set<number>([currentYear, selectedYear]);
     for (const salary of allSalaries) chartYears.add(salary.year);
@@ -242,40 +247,72 @@ export const adminHome = query({
       }
     }
 
-    const totalSalaries = allSalaries.reduce(
+    const yearSalaries = allSalaries.filter(
+      (salary) => salary.year === selectedYear
+    );
+    const yearBonuses = allBonuses.filter(
+      (bonus) =>
+        bonus.title !== "Solde antérieur importé" &&
+        (bonus.year ?? new Date(bonus.attributedAt).getFullYear()) ===
+          selectedYear
+    );
+    const yearDeductions = allDeductions.filter(
+      (deduction) => deduction.year === selectedYear
+    );
+    const yearSettlements = allSettlements.filter(
+      (settlement) =>
+        new Date(settlement.createdAt).getFullYear() === selectedYear
+    );
+    const yearOrders = allOrders.filter(
+      (order) =>
+        new Date(order.requestedAt).getFullYear() === selectedYear &&
+        ["DEMANDE", "VALIDE", "A_CONFIRMER", "PAYE"].includes(order.status)
+    );
+    const yearOpeningBalances = allOpeningBalances.filter(
+      (opening) => opening.year === selectedYear
+    );
+
+    const totalSalaries = yearSalaries.reduce(
       (sum, salary) =>
         sum + Math.max(0, salary.baseSalary - (salary.leaveDeductions ?? 0)),
       0
     );
-    const currentPeriod = currentYear * 12 + currentMonth - 1;
-    const availableBonuses = allBonuses.reduce((sum, bonus) => {
-      const [bonusYear, bonusMonth] =
-        bonus.year != null && bonus.month != null
-          ? [bonus.year, bonus.month]
-          : todayISO(new Date(bonus.attributedAt))
-              .slice(0, 7)
-              .split("-")
-              .map(Number);
-      const bonusPeriod = bonusYear * 12 + bonusMonth - 1;
-      return currentPeriod - bonusPeriod >= 3 ? sum + bonus.amount : sum;
-    }, 0);
-    const totalLateDeductions = allDeductions.reduce(
+    const totalBonuses = yearBonuses.reduce(
+      (sum, bonus) => sum + bonus.amount,
+      0
+    );
+    const totalLateDeductions = yearDeductions.reduce(
       (sum, deduction) => sum + deduction.amount,
       0
     );
-    const totalAnnualLeaveAdjustments = allSettlements.reduce(
+    const totalAnnualLeaveAdjustments = yearSettlements.reduce(
       (sum, settlement) => sum + settlement.amount,
       0
     );
-    const totalCredits =
-      totalSalaries +
-      availableBonuses -
-      totalLateDeductions +
-      totalAnnualLeaveAdjustments;
-    const paidOut = allOrders
-      .filter((order) => order.status === "PAYE")
-      .reduce((sum, order) => sum + order.amount, 0);
-    const employeeDebts = Math.max(0, totalCredits - paidOut);
+    const totalOpeningBalance = yearOpeningBalances.reduce(
+      (sum, opening) => sum + opening.amount,
+      0
+    );
+    const totalUnusedLeaveAmount = yearOpeningBalances.reduce(
+      (sum, opening) =>
+        sum +
+        (opening.unusedLeaveAmount ?? opening.leaveAmountIncluded ?? 0),
+      0
+    );
+    const totalWithdrawals = yearOrders.reduce(
+      (sum, order) => sum + order.amount,
+      0
+    );
+    const employeeDebts = Math.max(
+      0,
+      totalOpeningBalance +
+        totalUnusedLeaveAmount +
+        totalSalaries +
+        totalBonuses -
+        totalLateDeductions +
+        totalAnnualLeaveAdjustments -
+        totalWithdrawals
+    );
 
     return {
       totalEmployees: employees.length,
