@@ -4,6 +4,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -225,6 +226,20 @@ export default function EmployeeReportsPage() {
             : "Consultez les retours et le pourcentage d'évaluation publiés par votre manager."
         }
       >
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {msg ? (
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
         {isManager ? (
           <div className="mb-4 flex gap-2">
             <button
@@ -550,8 +565,6 @@ export default function EmployeeReportsPage() {
                   </>
                 ) : null}
 
-                {error ? <p className="text-sm text-red-600">{error}</p> : null}
-                {msg ? <p className="text-sm text-emerald-600">{msg}</p> : null}
                 <PrimaryButton
                   type="submit"
                   className="w-full"

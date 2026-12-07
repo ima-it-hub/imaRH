@@ -7,6 +7,7 @@ import { useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { ArrowLeft, LogIn, LogOut, ScanLine } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 
 function scanErrorMessage(err: unknown): string {
   if (err instanceof ConvexError) {
@@ -49,6 +50,7 @@ export default function PublicScanPage() {
   const [countdown, setCountdown] = useState(0);
   const [display, setDisplay] = useState<ScanDisplay | null>(null);
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [clock, setClock] = useState("");
 
   lockedRef.current = locked;
@@ -102,6 +104,7 @@ export default function PublicScanPage() {
 
     busyRef.current = true;
     setError("");
+    setSuccessMessage("");
     setCode("");
 
     try {
@@ -116,11 +119,17 @@ export default function PublicScanPage() {
         delayAmount: result.delayAmount,
         scanCount: result.scanCount,
       });
+      setSuccessMessage(
+        result.action === "clock_out"
+          ? "Sortie enregistrée"
+          : "Entrée enregistrée"
+      );
       setLocked(true);
       lockedRef.current = true;
       setCountdown(LOCK_SECONDS);
     } catch (err) {
       setError(scanErrorMessage(err));
+      setSuccessMessage("");
       setDisplay(null);
       setLocked(true);
       lockedRef.current = true;
@@ -150,6 +159,20 @@ export default function PublicScanPage() {
 
   return (
     <div className="relative flex min-h-screen overflow-hidden bg-[#0B1528] text-white">
+      {error ? (
+        <FeedbackNotification
+          type="error"
+          message={error}
+          onDismiss={() => setError("")}
+        />
+      ) : null}
+      {successMessage ? (
+        <FeedbackNotification
+          type="success"
+          message={successMessage}
+          onDismiss={() => setSuccessMessage("")}
+        />
+      ) : null}
       {/* Atmosphere */}
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute -left-24 top-0 h-[420px] w-[420px] rounded-full bg-[#0088E8]/20 blur-[120px]" />
@@ -217,17 +240,6 @@ export default function PublicScanPage() {
                       <p className="text-3xl font-semibold tracking-tight text-[#111111] sm:text-4xl">
                         {display.name}
                       </p>
-                    </div>
-                  ) : error ? (
-                    <div className="scan-fade-up">
-                      <p className="text-xl font-semibold text-red-600">
-                        {error}
-                      </p>
-                      {/introuvable|badge/i.test(error) ? (
-                        <p className="mt-2 text-sm text-zinc-500">
-                          Vérifiez le badge et réessayez
-                        </p>
-                      ) : null}
                     </div>
                   ) : (
                     <div className="flex flex-col items-center">

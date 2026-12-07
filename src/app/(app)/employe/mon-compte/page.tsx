@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { EmployeeBarcode } from "@/components/EmployeeBarcode";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
@@ -66,6 +67,34 @@ export default function MonComptePage() {
         title="Mon compte"
         description="Mettez à jour vos informations personnelles et votre mot de passe."
       >
+        {profileErr ? (
+          <FeedbackNotification
+            type="error"
+            message={profileErr}
+            onDismiss={() => setProfileErr("")}
+          />
+        ) : null}
+        {profileMsg ? (
+          <FeedbackNotification
+            type="success"
+            message={profileMsg}
+            onDismiss={() => setProfileMsg("")}
+          />
+        ) : null}
+        {pwdErr ? (
+          <FeedbackNotification
+            type="error"
+            message={pwdErr}
+            onDismiss={() => setPwdErr("")}
+          />
+        ) : null}
+        {pwdMsg ? (
+          <FeedbackNotification
+            type="success"
+            message={pwdMsg}
+            onDismiss={() => setPwdMsg("")}
+          />
+        ) : null}
         {user?.barcode ? (
           <Card className="mb-6 max-w-md">
             <h2 className="mb-3 font-semibold text-zinc-900">
@@ -112,12 +141,6 @@ export default function MonComptePage() {
                   disabled
                 />
               </Field>
-              {profileErr ? (
-                <p className="text-sm text-red-600">{profileErr}</p>
-              ) : null}
-              {profileMsg ? (
-                <p className="text-sm text-emerald-600">{profileMsg}</p>
-              ) : null}
               <PrimaryButton type="submit">Enregistrer</PrimaryButton>
             </form>
           </Card>
@@ -144,10 +167,6 @@ export default function MonComptePage() {
                   required
                 />
               </Field>
-              {pwdErr ? <p className="text-sm text-red-600">{pwdErr}</p> : null}
-              {pwdMsg ? (
-                <p className="text-sm text-emerald-600">{pwdMsg}</p>
-              ) : null}
               <PrimaryButton type="submit">Changer le mot de passe</PrimaryButton>
             </form>
           </Card>

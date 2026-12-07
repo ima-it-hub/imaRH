@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Badge, Card, PrimaryButton, inputClass } from "@/components/ui";
@@ -41,8 +42,6 @@ export default function AdminPointagesPage() {
   const [savingDeductionId, setSavingDeductionId] = useState<string | null>(
     null
   );
-  const [deductionMsg, setDeductionMsg] = useState("");
-  const [deductionError, setDeductionError] = useState("");
   const [periodYear, periodMonth] = monthPeriod.split("-").map(Number);
   const monthlyDeductions = useQuery(
     api.attendance.monthlyLateDeductionsForAdmin,
@@ -55,7 +54,10 @@ export default function AdminPointagesPage() {
   );
   const adjust = useMutation(api.attendance.adjustLateMinutes);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState("");
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   function updateMonthlyMetrics(
     draftKey: string,
@@ -72,8 +74,19 @@ export default function AdminPointagesPage() {
   async function save(attendanceId: Id<"attendances">, currentLate: number) {
     if (!token) return;
     const value = Number(drafts[attendanceId] ?? String(currentLate));
-    await adjust({ token, attendanceId, lateMinutes: value });
-    setMsg("Retard mis à jour — montant calculé recalculé");
+    setToast(null);
+    try {
+      await adjust({ token, attendanceId, lateMinutes: value });
+      setToast({
+        type: "success",
+        message: "Retard mis à jour — montant calculé recalculé",
+      });
+    } catch (err) {
+      setToast({
+        type: "error",
+        message: err instanceof Error ? err.message : "Erreur",
+      });
+    }
   }
 
   async function saveMonthlyDeduction(
@@ -112,12 +125,14 @@ export default function AdminPointagesPage() {
       !Number.isFinite(amount) ||
       amount < 0
     ) {
-      setDeductionError("Saisissez des totaux et un montant valides.");
+      setToast({
+        type: "error",
+        message: "Saisissez des totaux et un montant valides.",
+      });
       return;
     }
     setSavingDeductionId(employeeId);
-    setDeductionMsg("");
-    setDeductionError("");
+    setToast(null);
     try {
       await approveMonthlyDeduction({
         token,
@@ -134,9 +149,15 @@ export default function AdminPointagesPage() {
         ...drafts,
         [`${monthPeriod}:${employeeId}`]: String(amount),
       }));
-      setDeductionMsg("Retenue mensuelle validée et ajoutée au solde.");
+      setToast({
+        type: "success",
+        message: "Retenue mensuelle validée et ajoutée au solde.",
+      });
     } catch (err) {
-      setDeductionError(err instanceof Error ? err.message : "Erreur");
+      setToast({
+        type: "error",
+        message: err instanceof Error ? err.message : "Erreur",
+      });
     } finally {
       setSavingDeductionId(null);
     }
@@ -157,15 +178,13 @@ export default function AdminPointagesPage() {
         title="Pointages & Retards"
         description="Les employés peuvent pointer avant l'heure d'entrée et après l'heure de sortie. Un départ anticipé (moins que la durée obligatoire) compte aussi comme retard."
       >
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <input
-            type="date"
-            className={inputClass + " max-w-xs"}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
+        {toast ? (
+          <FeedbackNotification
+            type={toast.type}
+            message={toast.message}
+            onDismiss={() => setToast(null)}
           />
-          {msg ? <p className="text-sm text-emerald-600">{msg}</p> : null}
-        </div>
+        ) : null}
 
         <Card className="mb-6">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -199,13 +218,6 @@ export default function AdminPointagesPage() {
               <strong>{moneyDZD(approvedDeductionTotal)}</strong>
             </p>
           </div>
-
-          {deductionMsg ? (
-            <p className="mb-3 text-sm text-emerald-600">{deductionMsg}</p>
-          ) : null}
-          {deductionError ? (
-            <p className="mb-3 text-sm text-red-600">{deductionError}</p>
-          ) : null}
 
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
@@ -424,6 +436,15 @@ export default function AdminPointagesPage() {
             ) : null}
           </div>
         </Card>
+
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <input
+            type="date"
+            className={inputClass + " max-w-xs"}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </div>
 
         <Card>
           <div className="overflow-x-auto">

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Badge, Card, PrimaryButton } from "@/components/ui";
@@ -52,10 +53,18 @@ export default function CaissePaiementsPage() {
         description="Demandes validées de votre lieu de travail — enregistrez la remise après avoir remis l'argent à l'employé."
       >
         {error ? (
-          <p className="mb-4 text-sm text-red-600">{error}</p>
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
         ) : null}
         {msg ? (
-          <p className="mb-4 text-sm text-emerald-600">{msg}</p>
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
         ) : null}
 
         <h2 className="mb-3 text-lg font-semibold text-zinc-900">

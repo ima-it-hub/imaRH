@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -189,6 +190,20 @@ export default function FinancesPage() {
         title="Rémunération & Primes"
         description="Consultez vos salaires, primes et solde disponible pour vos demandes de paiement."
       >
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {success ? (
+          <FeedbackNotification
+            type="success"
+            message={success}
+            onDismiss={() => setSuccess("")}
+          />
+        ) : null}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm text-zinc-600">
@@ -466,10 +481,6 @@ export default function FinancesPage() {
                     onChange={(e) => setNote(e.target.value)}
                   />
                 </Field>
-                {error ? <p className="text-sm text-red-600">{error}</p> : null}
-                {success ? (
-                  <p className="text-sm text-emerald-600">{success}</p>
-                ) : null}
                 <PrimaryButton
                   type="submit"
                   disabled={busy || available <= 0}

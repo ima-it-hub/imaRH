@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -167,8 +168,20 @@ export default function AdminPrimesPage() {
         title="Primes"
         description="Vérifiez et confirmez les primes calculées selon la base, la réalisation, le recouvrement et l’évaluation de chaque employé."
       >
-        {msg ? <p className="mb-4 text-sm text-emerald-600">{msg}</p> : null}
-        {error ? <p className="mb-4 text-sm text-red-600">{error}</p> : null}
+        {msg ? (
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
 
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <Field label="Mois">

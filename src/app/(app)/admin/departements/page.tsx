@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -310,8 +311,20 @@ export default function AdminDepartementsPage() {
             Conditions d&apos;évaluation
           </SecondaryButton>
         </div>
-        {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
-        {msg ? <p className="mb-3 text-sm text-emerald-600">{msg}</p> : null}
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {msg ? (
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
 
         <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
           <div className="space-y-4">
@@ -707,12 +720,6 @@ export default function AdminDepartementsPage() {
               Ajouter à la bibliothèque
             </PrimaryButton>
           </form>
-          {error ? (
-            <p className="mt-3 text-sm text-red-600">{error}</p>
-          ) : null}
-          {msg ? (
-            <p className="mt-3 text-sm text-emerald-600">{msg}</p>
-          ) : null}
           <div className="mt-5">
             <h3 className="mb-2 text-sm font-semibold text-zinc-900">
               Conditions existantes

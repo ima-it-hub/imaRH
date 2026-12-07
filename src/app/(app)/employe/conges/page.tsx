@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { Pencil } from "lucide-react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -166,6 +167,20 @@ export default function CongesPage() {
           </SecondaryButton>
         }
       >
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {success ? (
+          <FeedbackNotification
+            type="success"
+            message={success}
+            onDismiss={() => setSuccess("")}
+          />
+        ) : null}
         <Card className="mb-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -283,10 +298,6 @@ export default function CongesPage() {
                   onChange={(e) => setReason(e.target.value)}
                 />
               </Field>
-              {error ? <p className="text-sm text-red-600">{error}</p> : null}
-              {success ? (
-                <p className="text-sm text-emerald-600">{success}</p>
-              ) : null}
               <div className="flex flex-col gap-2">
                 <PrimaryButton type="submit" disabled={busy} className="w-full">
                   {busy

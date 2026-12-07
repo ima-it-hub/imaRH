@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -188,9 +189,19 @@ export default function AdminSalairesPage() {
         description="Définissez les salaires mensuels et les déductions."
       >
         {msg ? (
-          <p className="mb-4 text-sm text-emerald-600">{msg}</p>
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
         ) : null}
-        {error ? <p className="mb-4 text-sm text-red-600">{error}</p> : null}
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
 
         <div className="mb-4 flex flex-wrap gap-3">
           <Field label="Mois">

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -184,8 +185,20 @@ export default function AdminReportsPage() {
         title="Rapports & évaluations"
         description="Revoir les évaluations soumises. La confirmation des primes se fait aussi sur la page Primes."
       >
-        {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
-        {msg ? <p className="mb-3 text-sm text-emerald-600">{msg}</p> : null}
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {msg ? (
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
 
         <Card className="mb-6">
           <div className="flex flex-wrap items-end justify-between gap-3">

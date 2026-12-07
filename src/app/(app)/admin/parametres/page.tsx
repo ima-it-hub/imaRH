@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { ChevronDown } from "lucide-react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -228,6 +229,20 @@ export default function AdminParametresPage() {
         title="Paramètres RH"
         description="Gestion des lieux de travail et de leurs horaires."
       >
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {msg ? (
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
         <section className="mt-8 space-y-4">
           <div>
             <h2 className="text-lg font-semibold text-zinc-900">
@@ -238,9 +253,6 @@ export default function AdminParametresPage() {
               retard pour chaque lieu.
             </p>
           </div>
-
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
-          {msg ? <p className="text-sm text-emerald-600">{msg}</p> : null}
 
           <div className="max-w-lg space-y-2">
             <PrimaryButton
@@ -291,7 +303,6 @@ export default function AdminParametresPage() {
                   Le nouvel espace reprend les horaires par défaut. Vous pourrez
                   ensuite les personnaliser.
                 </p>
-                {error ? <p className="text-sm text-red-600">{error}</p> : null}
                 <PrimaryButton
                   type="submit"
                   disabled={workplaceBusy || !settings}

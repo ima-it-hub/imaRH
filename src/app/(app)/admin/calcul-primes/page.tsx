@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -597,8 +598,20 @@ export default function AdminCalculPrimesPage() {
         description="Saisissez les résultats par lieu de travail et ajoutez uniquement les employés qui ont des objectifs individuels. Les autres utilisent les données de leur lieu ou, si elles manquent, celles de leur manager."
         className="max-w-[1400px]"
       >
-        {msg ? <p className="mb-4 text-sm text-emerald-600">{msg}</p> : null}
-        {error ? <p className="mb-4 text-sm text-red-600">{error}</p> : null}
+        {msg ? (
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
 
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <Field label="Mois">
@@ -1083,11 +1096,6 @@ export default function AdminCalculPrimesPage() {
                 }
               />
             </Field>
-            {error ? (
-              <p className="text-sm text-red-600" role="alert">
-                {error}
-              </p>
-            ) : null}
             {annualObjectivePaste.trim() ? (
               parsedAnnualObjectives.errors.length > 0 ? (
                 <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">

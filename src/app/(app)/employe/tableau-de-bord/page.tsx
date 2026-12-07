@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { api } from "../../../../../convex/_generated/api";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Badge, Card, StatCard } from "@/components/ui";
@@ -53,6 +54,13 @@ export default function EmployeeDashboardPage() {
         title="Tableau de bord"
         description={`Bonjour ${user?.firstName || user?.name || ""}. Gérez votre journée RH.`}
       >
+        {notificationError ? (
+          <FeedbackNotification
+            type="error"
+            message={notificationError}
+            onDismiss={() => setNotificationError("")}
+          />
+        ) : null}
         <div className="mb-6 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
           <Card className="bg-gradient-to-br from-white to-[#fff5f5]">
             <p className="text-sm font-medium text-zinc-500">Pointage du jour</p>
@@ -132,9 +140,6 @@ export default function EmployeeDashboardPage() {
               </button>
             </div>
             <div className="mt-4 space-y-3">
-              {notificationError ? (
-                <p className="text-sm text-red-600">{notificationError}</p>
-              ) : null}
               {(data?.notifications ?? []).length === 0 ? (
                 <p className="text-sm text-zinc-500">Aucune notification.</p>
               ) : (

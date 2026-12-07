@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import { EmployeeBarcode } from "@/components/EmployeeBarcode";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -284,6 +285,20 @@ export default function AdminEmployesPage() {
         title="Gestion des collaborateurs"
         description="Création, accès aux pages, salaires et activation des comptes."
       >
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {success ? (
+          <FeedbackNotification
+            type="success"
+            message={success}
+            onDismiss={() => setSuccess("")}
+          />
+        ) : null}
         <Modal
           open={resigningEmployee !== null}
           onClose={() => {
@@ -649,10 +664,6 @@ export default function AdminEmployesPage() {
                 </div>
               ) : null}
 
-              {error ? <p className="text-sm text-red-600">{error}</p> : null}
-              {success ? (
-                <p className="text-sm text-emerald-600">{success}</p>
-              ) : null}
               <PrimaryButton type="submit" disabled={busy} className="w-full">
                 Créer
               </PrimaryButton>
@@ -963,6 +974,13 @@ function EmployeeQuickEdit({
 
   return (
     <div className="mt-4 border-t border-zinc-100 pt-4">
+      {msg ? (
+        <FeedbackNotification
+          type="success"
+          message={msg}
+          onDismiss={() => setMsg("")}
+        />
+      ) : null}
       <SecondaryButton type="button" onClick={() => setOpen((v) => !v)}>
         {open ? "Fermer la fiche" : "Modifier la fiche"}
       </SecondaryButton>
@@ -1173,7 +1191,6 @@ function EmployeeQuickEdit({
               Enregistrer
             </PrimaryButton>
           </div>
-          {msg ? <p className="text-sm text-emerald-600">{msg}</p> : null}
         </div>
       ) : null}
     </div>

@@ -4,6 +4,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -470,14 +471,32 @@ export default function AdminCongesPage() {
         description="Les jours de congé, y compris maladie, sont décomptés du solde annuel à la clôture."
       >
         {error ? (
-          <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
-            {error}
-          </p>
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
         ) : null}
         {msg ? (
-          <p className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {msg}
-          </p>
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
+        {formError ? (
+          <FeedbackNotification
+            type="error"
+            message={formError}
+            onDismiss={() => setFormError("")}
+          />
+        ) : null}
+        {companyLeaveError ? (
+          <FeedbackNotification
+            type="error"
+            message={companyLeaveError}
+            onDismiss={() => setCompanyLeaveError("")}
+          />
         ) : null}
 
         <div className="mb-6 flex flex-wrap justify-end gap-2">
@@ -900,9 +919,6 @@ export default function AdminCongesPage() {
           onClose={closeCreate}
           title="Créer un congé pour un employé"
         >
-          {formError ? (
-            <p className="mb-3 text-sm text-red-600">{formError}</p>
-          ) : null}
           <form onSubmit={onCreateLeave} className="grid gap-3">
             <Field label="Employé">
               <select
@@ -999,9 +1015,6 @@ export default function AdminCongesPage() {
           title="Congés collectifs"
         >
           <form onSubmit={onCreateCompanyLeave} className="grid gap-3">
-            {companyLeaveError ? (
-              <p className="text-sm text-red-600">{companyLeaveError}</p>
-            ) : null}
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-semibold text-zinc-900">

@@ -4,6 +4,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
+import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
@@ -254,8 +255,27 @@ export default function AdminOrdresPaiementPage() {
         title="Ordres de paiement"
         description="Validez les demandes. Le reçu est disponible après confirmation de réception par l'employé."
       >
-        {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
-        {msg ? <p className="mb-3 text-sm text-emerald-600">{msg}</p> : null}
+        {error ? (
+          <FeedbackNotification
+            type="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        ) : null}
+        {msg ? (
+          <FeedbackNotification
+            type="success"
+            message={msg}
+            onDismiss={() => setMsg("")}
+          />
+        ) : null}
+        {formError ? (
+          <FeedbackNotification
+            type="error"
+            message={formError}
+            onDismiss={() => setFormError("")}
+          />
+        ) : null}
 
         <Card className="mb-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
@@ -471,9 +491,6 @@ export default function AdminOrdresPaiementPage() {
           onClose={closeCreate}
           title="Créer une demande de paiement"
         >
-          {formError ? (
-            <p className="mb-3 text-sm text-red-600">{formError}</p>
-          ) : null}
           <form onSubmit={onCreateDemand} className="grid gap-3">
             <Field label="Employé">
               <select
