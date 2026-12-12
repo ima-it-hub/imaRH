@@ -1,8 +1,9 @@
 import {
   Award,
-  Building2,
+  Briefcase,
   Calculator,
   CalendarDays,
+  ChartColumnIncreasing,
   ClipboardList,
   FileText,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   Settings,
   UserRound,
   Users,
+  UsersRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +32,7 @@ export type PageKey =
   | "admin-pointages"
   | "admin-conges"
   | "admin-salaires"
+  | "admin-base-salaires"
   | "admin-primes"
   | "admin-calcul-primes"
   | "admin-ordres"
@@ -110,80 +113,141 @@ export const EMPLOYEE_PAGES: NavLink[] = [
   },
 ];
 
-export const ADMIN_PAGES: NavLink[] = [
+export type NavSection = {
+  id: string;
+  label: string | null;
+  links: NavLink[];
+};
+
+/** Admin sidebar order: dashboard, settings, vacation, salaries & primes, statistics. */
+export const ADMIN_NAV_SECTIONS: NavSection[] = [
   {
-    key: "admin-dashboard",
-    label: "Tableau de bord",
-    href: "/admin/tableau-de-bord",
-    icon: LayoutDashboard,
+    id: "dashboard",
+    label: null,
+    links: [
+      {
+        key: "admin-dashboard",
+        label: "Tableau de bord",
+        href: "/admin/tableau-de-bord",
+        icon: LayoutDashboard,
+      },
+    ],
   },
   {
-    key: "admin-employes",
-    label: "Employés",
-    href: "/admin/employes",
-    icon: Users,
+    id: "settings",
+    label: "Paramétrage",
+    links: [
+      {
+        key: "admin-employes",
+        label: "Employés",
+        href: "/admin/employes",
+        icon: Users,
+      },
+      {
+        key: "admin-departements",
+        label: "Postes",
+        href: "/admin/postes",
+        icon: Briefcase,
+      },
+      {
+        key: "admin-parametres",
+        label: "Paramètres",
+        href: "/admin/parametres",
+        icon: Settings,
+      },
+    ],
   },
   {
-    key: "admin-departements",
-    label: "Départements",
-    href: "/admin/departements",
-    icon: Building2,
+    id: "vacation",
+    label: "Congés & pointage",
+    links: [
+      {
+        key: "admin-scan",
+        label: "Scan pointage",
+        href: "/scan",
+        icon: ScanBarcode,
+      },
+      {
+        key: "admin-pointages",
+        label: "Pointages & Retards",
+        href: "/admin/pointages-et-retards",
+        icon: ClipboardList,
+      },
+      {
+        key: "admin-conges",
+        label: "Gestion des congés",
+        href: "/admin/gestion-conges",
+        icon: CalendarDays,
+      },
+    ],
   },
   {
-    key: "admin-scan",
-    label: "Scan pointage",
-    href: "/scan",
-    icon: ScanBarcode,
+    id: "salaries-primes",
+    label: "Salaires & primes",
+    links: [
+      {
+        key: "admin-base-salaires",
+        label: "Salaire de base",
+        href: "/admin/salaire-de-base",
+        description: "Calcul du salaire de base selon la grille Excel",
+        icon: Calculator,
+        pageKey: "admin-base-salaires",
+      },
+      {
+        key: "admin-salaires",
+        label: "Salaires",
+        href: "/admin/salaires",
+        icon: Wallet,
+      },
+      {
+        key: "admin-calcul-primes",
+        label: "Calcul des primes",
+        href: "/admin/calcul-primes",
+        icon: Calculator,
+      },
+      {
+        key: "admin-primes",
+        label: "Primes",
+        href: "/admin/primes",
+        icon: Award,
+      },
+      {
+        key: "admin-ordres",
+        label: "Ordres de paiement",
+        href: "/admin/ordres-de-paiement",
+        icon: Receipt,
+      },
+    ],
   },
   {
-    key: "admin-pointages",
-    label: "Pointages & Retards",
-    href: "/admin/pointages-et-retards",
-    icon: ClipboardList,
-  },
-  {
-    key: "admin-conges",
-    label: "Gestion des congés",
-    href: "/admin/gestion-conges",
-    icon: CalendarDays,
-  },
-  {
-    key: "admin-salaires",
-    label: "Salaires",
-    href: "/admin/salaires",
-    icon: Wallet,
-  },
-  {
-    key: "admin-primes",
-    label: "Primes",
-    href: "/admin/primes",
-    icon: Award,
-  },
-  {
-    key: "admin-calcul-primes",
-    label: "Calcul des primes",
-    href: "/admin/calcul-primes",
-    icon: Calculator,
-  },
-  {
-    key: "admin-ordres",
-    label: "Ordres de paiement",
-    href: "/admin/ordres-de-paiement",
-    icon: Receipt,
-  },
-  {
-    key: "admin-rapports",
-    label: "Rapports mensuels",
-    href: "/admin/rapports-mensuels",
-    icon: FileText,
-  },
-  {
-    key: "admin-parametres",
-    label: "Paramètres",
-    href: "/admin/parametres",
-    icon: Settings,
+    id: "statistics",
+    label: "Statistiques",
+    links: [
+      {
+        key: "admin-employee-statistics",
+        label: "Statistiques employés",
+        href: "/admin/statistiques-employes",
+        icon: UsersRound,
+      },
+      {
+        key: "admin-rapports",
+        label: "Rapports mensuels",
+        href: "/admin/rapports-mensuels",
+        icon: FileText,
+      },
+      {
+        key: "admin-rapports-statistiques",
+        label: "Statistiques des rapports",
+        href: "/admin/rapports-statistiques",
+        icon: ChartColumnIncreasing,
+      },
+    ],
   },
 ];
+
+export const ADMIN_PAGES: NavLink[] = ADMIN_NAV_SECTIONS.flatMap(
+  (section) => section.links
+);
 
 /** Pages assignable in the permissions UI. */
 export const APP_PAGES = [

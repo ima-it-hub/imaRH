@@ -87,14 +87,12 @@ export default function AdminEmployesPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"admin" | "employee">("employee");
-  const [departmentId, setDepartmentId] = useState("");
   const [workplaceId, setWorkplaceId] = useState("");
   const [primeRealisationWorkplaceIds, setPrimeRealisationWorkplaceIds] =
     useState<Id<"workplaces">[] | null>(null);
   const [primeRecoveryWorkplaceIds, setPrimeRecoveryWorkplaceIds] =
     useState<Id<"workplaces">[] | null>(null);
   const [managerId, setManagerId] = useState("");
-  const [baseSalary, setBaseSalary] = useState("85000");
   const [baseBonus, setBaseBonus] = useState("10000");
   const [annualLeaveQuota, setAnnualLeaveQuota] = useState("30");
   const [hireDate, setHireDate] = useState(todayISOLocal());
@@ -103,10 +101,6 @@ export default function AdminEmployesPage() {
   const users = useQuery(api.users.list, token ? { token } : "skip");
   const workplaces = useQuery(
     api.workplaces.listOptions,
-    token ? { token } : "skip"
-  );
-  const departments = useQuery(
-    api.departments.listOptions,
     token ? { token } : "skip"
   );
   const managers = useQuery(api.users.listManagers, token ? { token } : "skip");
@@ -168,11 +162,6 @@ export default function AdminEmployesPage() {
         setBusy(false);
         return;
       }
-      if (role === "employee" && !departmentId) {
-        setError("Sélectionnez un département");
-        setBusy(false);
-        return;
-      }
       if (role === "employee" && !workplaceId) {
         setError("Sélectionnez un lieu de travail");
         setBusy(false);
@@ -194,9 +183,6 @@ export default function AdminEmployesPage() {
         password,
         role,
         allowedPages: role === "admin" ? [] : allowedPages,
-        departmentId: departmentId
-          ? (departmentId as Id<"departments">)
-          : undefined,
         workplaceId: workplaceId
           ? (workplaceId as Id<"workplaces">)
           : undefined,
@@ -208,7 +194,6 @@ export default function AdminEmployesPage() {
           role === "employee" && managerId
             ? (managerId as Id<"users">)
             : undefined,
-        baseSalary: Number(baseSalary) || 0,
         baseBonus: role === "employee" ? Number(baseBonus) || 0 : 0,
         annualLeaveQuota: Number(annualLeaveQuota) || 30,
         hireDate: hireDateToTimestamp(hireDate),
@@ -223,7 +208,6 @@ export default function AdminEmployesPage() {
       setUsername("");
       setEmail("");
       setPassword("");
-      setDepartmentId("");
       setWorkplaceId("");
       setPrimeRealisationWorkplaceIds(null);
       setPrimeRecoveryWorkplaceIds(null);
@@ -283,7 +267,7 @@ export default function AdminEmployesPage() {
     <RequireAuth page="admin-employes">
       <PageShell
         title="Gestion des collaborateurs"
-        description="Création, accès aux pages, salaires et activation des comptes."
+        description="Création, accès aux pages et activation des comptes. Les postes et salaires se définissent dans Salaire de base."
       >
         {error ? (
           <FeedbackNotification
@@ -481,21 +465,6 @@ export default function AdminEmployesPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="Département">
-                <select
-                  className={inputClass}
-                  value={departmentId}
-                  onChange={(e) => setDepartmentId(e.target.value)}
-                  required={role === "employee"}
-                >
-                  <option value="">Choisir…</option>
-                  {(departments ?? []).map((d) => (
-                    <option key={d._id} value={d._id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
               {role === "employee" ? (
                 <>
                   {/* <p className="text-sm text-zinc-500 sm:col-span-2">
@@ -556,15 +525,7 @@ export default function AdminEmployesPage() {
                   </Field>
                 </>
               ) : null}
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Salaire de base">
-                  <input
-                    type="number"
-                    className={inputClass}
-                    value={baseSalary}
-                    onChange={(e) => setBaseSalary(e.target.value)}
-                  />
-                </Field>
+              <div className="grid grid-cols-1 gap-2">
                 <Field label="annuel de congés (jours)">
                   <input
                     type="number"
@@ -577,6 +538,11 @@ export default function AdminEmployesPage() {
               </div>
               {role === "employee" ? (
                 <>
+                  <p className="text-sm text-zinc-500">
+                    Après création, sélectionnez son affectation et son poste
+                    dans Salaire de base pour définir son département et son
+                    salaire.
+                  </p>
                   <Field label="Date d'embauche">
                     <input
                       type="date"
@@ -875,7 +841,6 @@ export default function AdminEmployesPage() {
                           <EmployeeQuickEdit
                             user={u}
                             token={token!}
-                            departments={departments ?? []}
                             workplaces={workplaces ?? []}
                             managers={(managers ?? []).filter(
                               (m) => m._id !== u._id
@@ -903,7 +868,6 @@ export default function AdminEmployesPage() {
 function EmployeeQuickEdit({
   user,
   token,
-  departments,
   workplaces,
   managers,
   onSave,
@@ -912,25 +876,17 @@ function EmployeeQuickEdit({
     _id: Id<"users">;
     firstName: string;
     lastName: string;
-    department: string;
-    departmentId: Id<"departments"> | null;
     workplaceId?: Id<"workplaces"> | null;
     primeRealisationWorkplaceIds: Id<"workplaces">[];
     primeRecoveryWorkplaceIds: Id<"workplaces">[];
     managerId: Id<"users"> | null;
     phone: string;
-    baseSalary: number;
     baseBonus: number;
     annualLeaveQuota: number;
     hireDate?: number | null;
     zktecoUserId?: string;
   };
   token: string;
-  departments: {
-    _id: Id<"departments">;
-    name: string;
-    workplaceId?: Id<"workplaces"> | null;
-  }[];
   workplaces: {
     _id: Id<"workplaces">;
     name: string;
@@ -941,13 +897,11 @@ function EmployeeQuickEdit({
     userId: Id<"users">;
     firstName: string;
     lastName: string;
-    departmentId?: Id<"departments">;
     workplaceId?: Id<"workplaces">;
     primeRealisationWorkplaceIds: Id<"workplaces">[];
     primeRecoveryWorkplaceIds: Id<"workplaces">[];
     managerId?: Id<"users">;
     phone: string;
-    baseSalary: number;
     baseBonus: number;
     annualLeaveQuota: number;
     hireDate?: number;
@@ -958,13 +912,11 @@ function EmployeeQuickEdit({
   const [form, setForm] = useState({
     firstName: user.firstName,
     lastName: user.lastName,
-    departmentId: user.departmentId ?? "",
     workplaceId: user.workplaceId ?? "",
     primeRealisationWorkplaceIds: user.primeRealisationWorkplaceIds,
     primeRecoveryWorkplaceIds: user.primeRecoveryWorkplaceIds,
     managerId: user.managerId ?? "",
     phone: user.phone,
-    baseSalary: user.baseSalary,
     baseBonus: user.baseBonus,
     annualLeaveQuota: user.annualLeaveQuota,
     hireDate: hireDateInputValue(user.hireDate),
@@ -1020,22 +972,6 @@ function EmployeeQuickEdit({
               ))}
             </select>
           </Field>
-          <Field label="Département">
-            <select
-              className={inputClass}
-              value={form.departmentId}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, departmentId: e.target.value }))
-              }
-            >
-              <option value="">Choisir…</option>
-              {departments.map((d) => (
-                <option key={d._id} value={d._id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </Field>
           <div className="space-y-3 sm:col-span-2">
             {/* <p className="text-sm text-zinc-500">
               Les montants des lieux sélectionnés sont additionnés
@@ -1086,19 +1022,6 @@ function EmployeeQuickEdit({
               value={form.phone}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, phone: e.target.value }))
-              }
-            />
-          </Field>
-          <Field label="Salaire de base">
-            <input
-              type="number"
-              className={inputClass}
-              value={form.baseSalary}
-              onChange={(e) =>
-                setForm((prev) => ({
-                  ...prev,
-                  baseSalary: Number(e.target.value),
-                }))
               }
             />
           </Field>
@@ -1166,9 +1089,6 @@ function EmployeeQuickEdit({
                   userId: user._id,
                   firstName: form.firstName,
                   lastName: form.lastName,
-                  departmentId: form.departmentId
-                    ? (form.departmentId as Id<"departments">)
-                    : undefined,
                   workplaceId: form.workplaceId
                     ? (form.workplaceId as Id<"workplaces">)
                     : undefined,
@@ -1179,7 +1099,6 @@ function EmployeeQuickEdit({
                     ? (form.managerId as Id<"users">)
                     : undefined,
                   phone: form.phone,
-                  baseSalary: form.baseSalary,
                   baseBonus: form.baseBonus,
                   annualLeaveQuota: form.annualLeaveQuota,
                   hireDate: hireTs,

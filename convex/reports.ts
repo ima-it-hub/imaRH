@@ -378,6 +378,122 @@ export const weeklyEvaluationsForAdmin = query({
   },
 });
 
+export const statistics = query({
+  args: {
+    token: v.string(),
+    year: v.number(),
+    month: v.number(),
+    employeeId: v.optional(v.id("users")),
+  },
+  handler: async (ctx, args) => {
+    await requireAdminPage(ctx, args.token, "admin-rapports");
+    if (
+      !Number.isInteger(args.year) ||
+      args.year < 2000 ||
+      !Number.isInteger(args.month) ||
+      args.month < 1 ||
+      args.month > 12
+    ) {
+      throw new Error("Période invalide");
+    }
+
+    const { start, end } = dateRangeForMonth(args.year, args.month);
+    const monthStartTime = Date.parse(`${start}T00:00:00.000Z`);
+    const monthEndTime = Date.parse(`${end}T23:59:59.999Z`);
+    const firstWeekStart = addDays(
+      start,
+      -((new Date(`${start}T00:00:00Z`).getUTCDay() + 6) % 7)
+    );
+    const weeks: string[] = [];
+    for (let weekStart = firstWeekStart; weekStart <= end; weekStart = addDays(weekStart, 7)) {
+      weeks.push(weekStart);
+    }
+
+    const users = await ctx.db.query("users").collect();
+    const usersById = new Map(users.map((user) => [user._id, user]));
+    const allEmployees = users
+      .filter((user) => user.role === "employee")
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (
+      args.employeeId &&
+      usersById.get(args.employeeId)?.role !== "employee"
+    ) {
+      throw new Error("Employé introuvable");
+    }
+
+    const employeesInPeriod = allEmployees.filter(
+      (employee) =>
+        (employee.hireDate === undefined ||
+          employee.hireDate <= monthEndTime) &&
+        (employee.resignedAt === undefined ||
+          employee.resignedAt >= monthStartTime)
+    );
+    const scopedEmployees = args.employeeId
+      ? allEmployees.filter((employee) => employee._id === args.employeeId)
+      : employeesInPeriod;
+    const employeeIds = new Set(scopedEmployees.map((employee) => employee._id));
+
+    const weeklyRows = await ctx.db
+      .query("weeklyEvaluations")
+      .withIndex("by_week", (q) =>
+        q.gte("weekStart", firstWeekStart).lte("weekStart", end)
+      )
+      .collect();
+    const weeklyEvaluations = weeklyRows
+      .filter(
+        (row) =>
+          employeeIds.has(row.employeeId) &&
+          row.weekStart <= end &&
+          addDays(row.weekStart, 6) >= start
+      )
+      .map((row) => ({
+        employeeId: row.employeeId,
+        managerId: row.managerId,
+        managerName:
+          usersById.get(row.managerId)?.name ?? "Manager supprimé",
+        weekStart: row.weekStart,
+        submittedAt: row.submittedAt ?? row.createdAt,
+      }));
+
+    const monthlyRows = await ctx.db.query("monthlyReports").collect();
+    const monthlyReports = monthlyRows
+      .filter(
+        (row) =>
+          row.year === args.year &&
+          row.month === args.month &&
+          employeeIds.has(row.employeeId)
+      )
+      .map((row) => {
+        const employee = usersById.get(row.employeeId);
+        return {
+          employeeId: row.employeeId,
+          department: employee?.department ?? "—",
+          scores: row.scores ?? [],
+          status: reportStatus(row),
+        };
+      });
+
+    return {
+      employees: allEmployees.map((employee) => ({
+        _id: employee._id,
+        name: employee.name,
+      })),
+      team: scopedEmployees.map((employee) => ({
+        _id: employee._id,
+        managerId: employee.managerId ?? null,
+        managerName: employee.managerId
+          ? usersById.get(employee.managerId)?.name ?? "Manager supprimé"
+          : "Non attribué",
+        hireDate: employee.hireDate ?? null,
+        resignedAt: employee.resignedAt ?? null,
+      })),
+      weeks,
+      weeklyEvaluations,
+      monthlyReports,
+    };
+  },
+});
+
 export const listAll = query({
   args: { token: v.string() },
   handler: async (ctx, args) => {

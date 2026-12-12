@@ -6,6 +6,7 @@ import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import { FeedbackNotification } from "@/components/FeedbackNotifications";
 import { PageShell } from "@/components/PageShell";
+import { PostOptionsManager } from "@/components/PostOptionsManager";
 import { RequireAuth } from "@/components/RequireAuth";
 import {
   Badge,
@@ -18,15 +19,12 @@ import {
 } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
-export default function AdminDepartementsPage() {
+export default function AdminPostesPage() {
   const { token } = useAuth();
   const departments = useQuery(
-    api.departments.list,
+    api.departments.listPosts,
     token ? { token } : "skip"
   );
-  const createDepartment = useMutation(api.departments.create);
-  const updateDepartment = useMutation(api.departments.update);
-  const removeDepartment = useMutation(api.departments.remove);
   const addCondition = useMutation(api.departments.addCondition);
   const conditionLibrary = useQuery(
     api.departments.listConditionLibrary,
@@ -50,13 +48,9 @@ export default function AdminDepartementsPage() {
     api.departments.saveEvaluationSettings
   );
 
-  const [newName, setNewName] = useState("");
-  const [newDescription, setNewDescription] = useState("");
-  const [newDepartmentOpen, setNewDepartmentOpen] = useState(false);
   const [selectedDepartmentId, setSelectedDepartmentId] =
     useState<Id<"departments"> | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editDescription, setEditDescription] = useState("");
+  const [postSearch, setPostSearch] = useState("");
   const [conditionLabel, setConditionLabel] = useState("");
   const [conditionDescription, setConditionDescription] = useState("");
   const [conditionLibraryDrafts, setConditionLibraryDrafts] = useState<
@@ -84,13 +78,17 @@ export default function AdminDepartementsPage() {
   const selectedDepartment = (departments ?? []).find(
     (department) => department._id === selectedDepartmentId
   );
+  const normalizedPostSearch = postSearch.trim().toLowerCase();
+  const filteredPosts = (departments ?? []).filter(
+    (department) =>
+      !normalizedPostSearch ||
+      department.name.toLowerCase().includes(normalizedPostSearch)
+  );
 
   function selectDepartment(
     department: NonNullable<typeof departments>[number]
   ) {
     setSelectedDepartmentId(department._id);
-    setEditName(department.name);
-    setEditDescription(department.description ?? "");
     setConditionDrafts(
       Object.fromEntries(
         department.conditions.map((condition) => [
@@ -114,38 +112,6 @@ export default function AdminDepartementsPage() {
         department.companyRealisationWeightPercent ?? 0
       ),
     });
-  }
-
-  async function onCreateDepartment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!token) return;
-    setError("");
-    setMsg("");
-    try {
-      const department = await createDepartment({
-        token,
-        name: newName,
-        description: newDescription,
-      });
-      setNewName("");
-      setNewDescription("");
-      setNewDepartmentOpen(false);
-      if (department) {
-        setSelectedDepartmentId(department._id);
-        setEditName(department.name);
-        setEditDescription(department.description ?? "");
-        setConditionDrafts({});
-        setConditionWeightDrafts({});
-        setPrimeWeightDrafts({
-          evaluation: "20",
-          realisation: "80",
-          companyRealisation: "0",
-        });
-      }
-      setMsg("Département créé pour tous les lieux de travail");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur");
-    }
   }
 
   async function onAddLibraryCondition(event: FormEvent<HTMLFormElement>) {
@@ -200,7 +166,7 @@ export default function AdminDepartementsPage() {
     if (
       !token ||
       !confirm(
-        `Retirer « ${label} » de la bibliothèque ? Les départements qui l'utilisent la conserveront.`
+        `Retirer « ${label} » de la bibliothèque ? Les postes qui l'utilisent la conserveront.`
       )
     ) {
       return;
@@ -230,7 +196,7 @@ export default function AdminDepartementsPage() {
         [selectedLibraryConditionId]: "0",
       }));
       setSelectedLibraryConditionId("");
-      setMsg("Condition ajoutée au département");
+      setMsg("Condition ajoutée au poste");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur");
     }
@@ -242,23 +208,6 @@ export default function AdminDepartementsPage() {
     try {
       await prepareConditionLibrary({ token });
       setConditionLibraryOpen(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur");
-    }
-  }
-
-  async function onSaveDepartment() {
-    if (!token || !selectedDepartment) return;
-    setError("");
-    setMsg("");
-    try {
-      await updateDepartment({
-        token,
-        departmentId: selectedDepartment._id,
-        name: editName,
-        description: editDescription,
-      });
-      setMsg("Département mis à jour");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur");
     }
@@ -293,17 +242,14 @@ export default function AdminDepartementsPage() {
   return (
     <RequireAuth page="admin-departements">
       <PageShell
-        title="Départements"
-        description="Les départements et leurs règles sont communs à tous les lieux de travail. Gérez les conditions d'évaluation et les parts de prime par département."
+        title="Gestion des postes"
+        description="Gérez les intitulés, pourcentages de prime et conditions d'évaluation des postes."
         className="max-w-[1200px]"
       >
         <div className="mb-4 flex flex-wrap gap-2">
-          <PrimaryButton
-            type="button"
-            onClick={() => setNewDepartmentOpen(true)}
-          >
-            Nouveau département
-          </PrimaryButton>
+          <PostOptionsManager
+            onSaved={() => setMsg("Les postes ont été enregistrés.")}
+          />
           <SecondaryButton
             type="button"
             onClick={() => void onOpenConditionLibrary()}
@@ -330,10 +276,18 @@ export default function AdminDepartementsPage() {
           <div className="space-y-4">
             <Card>
               <h2 className="mb-3 font-semibold text-zinc-900">
-                Départements ({departments?.length ?? 0})
+                Postes ({filteredPosts.length})
               </h2>
+              <input
+                type="search"
+                className={inputClass + " mb-3"}
+                placeholder="Rechercher un poste…"
+                aria-label="Rechercher un poste"
+                value={postSearch}
+                onChange={(event) => setPostSearch(event.target.value)}
+              />
               <div className="space-y-2">
-                {(departments ?? []).map((department) => (
+                {filteredPosts.map((department) => (
                   <button
                     key={department._id}
                     type="button"
@@ -354,7 +308,11 @@ export default function AdminDepartementsPage() {
                 ))}
                 {!departments?.length ? (
                   <p className="text-sm text-zinc-500">
-                    Aucun département.
+                    Aucun poste.
+                  </p>
+                ) : !filteredPosts.length ? (
+                  <p className="text-sm text-zinc-500">
+                    Aucun poste ne correspond à la recherche.
                   </p>
                 ) : null}
               </div>
@@ -371,56 +329,10 @@ export default function AdminDepartementsPage() {
                         {selectedDepartment.name}
                       </h2>
                       <p className="text-sm text-zinc-500">
-                        Partagé par tous les lieux de travail
+                        Règles partagées par tous les lieux de travail
                       </p>
                     </div>
-                    <SecondaryButton
-                      type="button"
-                      onClick={async () => {
-                        if (
-                          !token ||
-                          !confirm(
-                            `Supprimer le département « ${selectedDepartment.name} » ?`
-                          )
-                        ) {
-                          return;
-                        }
-                        setError("");
-                        try {
-                          await removeDepartment({
-                            token,
-                            departmentId: selectedDepartment._id,
-                          });
-                          setSelectedDepartmentId(null);
-                          setMsg("Département supprimé");
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : "Erreur");
-                        }
-                      }}
-                    >
-                      Supprimer
-                    </SecondaryButton>
                   </div>
-                  <Field label="Nom">
-                    <input
-                      required
-                      className={inputClass}
-                      value={editName}
-                      onChange={(event) => setEditName(event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Description">
-                    <input
-                      className={inputClass}
-                      value={editDescription}
-                      onChange={(event) =>
-                        setEditDescription(event.target.value)
-                      }
-                    />
-                  </Field>
-                  <PrimaryButton type="button" onClick={() => void onSaveDepartment()}>
-                    Enregistrer le département
-                  </PrimaryButton>
                 </section>
 
                 <section>
@@ -502,7 +414,7 @@ export default function AdminDepartementsPage() {
                       disabled={!selectedLibraryConditionId}
                       onClick={() => void onAssignCondition()}
                     >
-                      Ajouter au département
+                      Ajouter au poste
                     </PrimaryButton>
                     <SecondaryButton
                       type="button"
@@ -657,39 +569,12 @@ export default function AdminDepartementsPage() {
               </div>
             ) : (
               <p className="text-sm text-zinc-500">
-                Sélectionnez un département pour modifier ses conditions et ses
+                Sélectionnez un poste pour modifier ses conditions et ses
                 pondérations.
               </p>
             )}
           </Card>
         </div>
-
-        <Modal
-          open={newDepartmentOpen}
-          onClose={() => setNewDepartmentOpen(false)}
-          title="Nouveau département"
-        >
-          <form onSubmit={onCreateDepartment} className="space-y-3">
-            <Field label="Nom">
-              <input
-                required
-                className={inputClass}
-                value={newName}
-                onChange={(event) => setNewName(event.target.value)}
-              />
-            </Field>
-            <Field label="Description">
-              <input
-                className={inputClass}
-                value={newDescription}
-                onChange={(event) => setNewDescription(event.target.value)}
-              />
-            </Field>
-            <PrimaryButton type="submit" className="w-full">
-              Créer le département
-            </PrimaryButton>
-          </form>
-        </Modal>
 
         <Modal
           open={conditionLibraryOpen}

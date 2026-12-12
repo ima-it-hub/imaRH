@@ -1,5 +1,9 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import {
+  baseSalaryProfileValidator,
+  baseSalarySettingsValidator,
+} from "./baseSalaryValidators";
 
 export default defineSchema({
   users: defineTable({
@@ -49,6 +53,18 @@ export default defineSchema({
     .index("by_manager", ["managerId"])
     .index("by_department", ["departmentId"])
     .index("by_workplace", ["workplaceId"]),
+
+  baseSalaryProfiles: defineTable({
+    employeeId: v.id("users"),
+    profile: baseSalaryProfileValidator,
+    updatedAt: v.number(),
+  }).index("by_employee", ["employeeId"]),
+
+  baseSalarySettings: defineTable({
+    key: v.literal("default"),
+    settings: baseSalarySettingsValidator,
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
 
   sessions: defineTable({
     userId: v.id("users"),

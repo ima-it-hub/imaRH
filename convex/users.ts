@@ -118,8 +118,6 @@ export const create = mutation({
     password: v.string(),
     role: v.union(v.literal("admin"), v.literal("employee")),
     allowedPages: v.array(v.string()),
-    department: v.optional(v.string()),
-    departmentId: v.optional(v.id("departments")),
     workplaceId: v.optional(v.id("workplaces")),
     primeRealisationWorkplaceIds: v.optional(
       v.array(v.id("workplaces"))
@@ -127,7 +125,6 @@ export const create = mutation({
     primeRecoveryWorkplaceIds: v.optional(v.array(v.id("workplaces"))),
     managerId: v.optional(v.id("users")),
     phone: v.optional(v.string()),
-    baseSalary: v.optional(v.number()),
     baseBonus: v.optional(v.number()),
     annualLeaveQuota: v.optional(v.number()),
     /** Hire date as timestamp (ms). Defaults to now. */
@@ -171,9 +168,6 @@ export const create = mutation({
       throw new Error("Chaque employé doit avoir un manager");
     }
 
-    if (args.role === "employee" && !args.departmentId) {
-      throw new Error("Chaque employé doit avoir un département");
-    }
     if (args.role === "employee" && !args.workplaceId) {
       throw new Error("Chaque employé doit avoir un lieu de travail");
     }
@@ -209,14 +203,6 @@ export const create = mutation({
         "le recouvrement",
         true
       );
-    }
-
-    let departmentName = args.department?.trim() ?? "";
-    const departmentId = args.departmentId;
-    if (departmentId) {
-      const dept = await ctx.db.get(departmentId);
-      if (!dept) throw new Error("Département introuvable");
-      departmentName = dept.name;
     }
 
     if (args.managerId) {
@@ -279,8 +265,7 @@ export const create = mutation({
       allowedPages,
       isActive: true,
       phone: args.phone?.trim() ?? "",
-      department: departmentName,
-      departmentId,
+      department: "",
       workplace: workplaceName || undefined,
       workplaceId,
       primeRealisationWorkplaceIds:
@@ -296,7 +281,7 @@ export const create = mutation({
       ),
       annualLeaveBalanceYear: leaveYear,
       annualLeaveQuota: quota,
-      baseSalary: args.baseSalary ?? 0,
+      baseSalary: 0,
       bonusType: args.role === "employee" ? "FIXED" : undefined,
       baseBonus: args.role === "employee" ? args.baseBonus : 0,
       bonusPercent: 0,
@@ -342,8 +327,6 @@ export const updateEmployee = mutation({
     userId: v.id("users"),
     firstName: v.string(),
     lastName: v.string(),
-    department: v.optional(v.string()),
-    departmentId: v.optional(v.id("departments")),
     workplaceId: v.optional(v.id("workplaces")),
     primeRealisationWorkplaceIds: v.optional(
       v.array(v.id("workplaces"))
@@ -351,7 +334,6 @@ export const updateEmployee = mutation({
     primeRecoveryWorkplaceIds: v.optional(v.array(v.id("workplaces"))),
     managerId: v.optional(v.id("users")),
     phone: v.string(),
-    baseSalary: v.number(),
     baseBonus: v.number(),
     annualLeaveQuota: v.number(),
     /** Hire date as timestamp (ms) */
@@ -404,14 +386,6 @@ export const updateEmployee = mutation({
     } else if (workplaceId) {
       const wp = await ctx.db.get(workplaceId);
       workplaceName = wp?.name ?? workplaceName;
-    }
-
-    let departmentName = args.department?.trim() ?? user.department ?? "";
-    const departmentId = args.departmentId ?? user.departmentId;
-    if (args.departmentId) {
-      const dept = await ctx.db.get(args.departmentId);
-      if (!dept) throw new Error("Département introuvable");
-      departmentName = dept.name;
     }
 
     if (user.role === "employee" && !workplaceId) {
@@ -484,8 +458,6 @@ export const updateEmployee = mutation({
       firstName,
       lastName,
       name: `${firstName} ${lastName}`.trim(),
-      department: departmentName,
-      departmentId,
       workplace: workplaceName || undefined,
       workplaceId,
       ...(args.managerId !== undefined
@@ -498,7 +470,6 @@ export const updateEmployee = mutation({
           }
         : {}),
       phone: args.phone.trim(),
-      baseSalary: args.baseSalary,
       ...(user.role === "employee"
         ? { bonusType: "FIXED" as const, baseBonus, bonusPercent: 0 }
         : {}),

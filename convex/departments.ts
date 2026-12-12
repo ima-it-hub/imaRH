@@ -2,6 +2,11 @@ import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { requireAdmin, requireAdminPage, requireUser } from "./lib";
+import { DEFAULT_BASE_SALARY_SETTINGS } from "../src/lib/baseSalary";
+
+function normalizePostName(name: string) {
+  return name.trim().toLowerCase();
+}
 
 function normalizedActiveWeights(
   conditions: {
@@ -48,6 +53,65 @@ export const list = query({
   handler: async (ctx, args) => {
     await requireAdminPage(ctx, args.token, "admin-departements");
     const rows = await ctx.db.query("departments").collect();
+    const result = [];
+    for (const dept of rows) {
+      const conditions = await ctx.db
+        .query("evaluationConditions")
+        .withIndex("by_department", (q) => q.eq("departmentId", dept._id))
+        .collect();
+      const employeeCount = (
+        await ctx.db
+          .query("users")
+          .withIndex("by_department", (q) => q.eq("departmentId", dept._id))
+          .collect()
+      ).length;
+      const workplace = dept.workplaceId
+        ? await ctx.db.get(dept.workplaceId)
+        : null;
+      const sortedConditions = conditions.sort(
+        (a, b) => a.sortOrder - b.sortOrder
+      );
+      const conditionWeights = normalizedActiveWeights(sortedConditions);
+      result.push({
+        ...dept,
+        evaluationWeightPercent: dept.evaluationWeightPercent ?? 20,
+        realisationWeightPercent: dept.realisationWeightPercent ?? 80,
+        companyRealisationWeightPercent:
+          dept.companyRealisationWeightPercent ?? 0,
+        workplace: workplace
+          ? { _id: workplace._id, name: workplace.name }
+          : null,
+        conditions: sortedConditions.map((condition) => ({
+          ...condition,
+          weightPercent: condition.isActive
+            ? conditionWeights.get(condition._id) ?? 0
+            : condition.weightPercent ?? 0,
+        })),
+        employeeCount,
+      });
+    }
+    return result.sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+export const listPosts = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdminPage(ctx, args.token, "admin-departements");
+    const settingsDoc = await ctx.db
+      .query("baseSalarySettings")
+      .withIndex("by_key", (q) => q.eq("key", "default"))
+      .unique();
+    const settings =
+      settingsDoc?.settings ?? DEFAULT_BASE_SALARY_SETTINGS;
+    const postNames = new Set(
+      settings.jobOptions
+        .map(({ title }) => normalizePostName(title))
+        .filter(Boolean)
+    );
+    const rows = (await ctx.db.query("departments").collect()).filter(
+      (department) => postNames.has(normalizePostName(department.name))
+    );
     const result = [];
     for (const dept of rows) {
       const conditions = await ctx.db

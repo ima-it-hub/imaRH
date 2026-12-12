@@ -1,0 +1,1114 @@
+{
+  "lookups": {
+    "AA": [
+      {
+        "label": "معفى",
+        "amount": 1000.0
+      },
+      {
+        "label": "مؤجل",
+        "amount": 0.0
+      },
+      {
+        "label": "تم",
+        "amount": 1000.0
+      },
+      {
+        "label": "غير قانوني",
+        "amount": 0.0
+      },
+      {
+        "label": "غير معني",
+        "amount": 0.0
+      }
+    ],
+    "BB": [
+      {
+        "label": "متزوج",
+        "amount": 1000.0
+      },
+      {
+        "label": "أعزب",
+        "amount": 0.0
+      }
+    ],
+    "CC": [
+      {
+        "label": "مصرح",
+        "amount": 0.0
+      },
+      {
+        "label": "غير مصرح",
+        "amount": 2000.0
+      },
+      {
+        "label": "غير معني",
+        "amount": 0.0
+      }
+    ],
+    "DD": [
+      {
+        "label": "خارجية",
+        "amount": 5000.0
+      },
+      {
+        "label": "داخلية",
+        "amount": 0.0
+      },
+      {
+        "label": "مكلف بالمسؤولية",
+        "amount": 3000.0
+      }
+    ],
+    "EE": [
+      {
+        "label": "الحميز",
+        "amount": 0.0
+      },
+      {
+        "label": "SNTP",
+        "amount": 0.0
+      },
+      {
+        "label": "العلمة",
+        "amount": 5000.0
+      },
+      {
+        "label": "المركزية ",
+        "amount": 0
+      },
+      {
+        "label": "وهران",
+        "amount": 5000.0
+      }
+    ],
+    "FF": [
+      {
+        "label": "بعيد",
+        "amount": 2000.0
+      },
+      {
+        "label": "قريب",
+        "amount": 1000.0
+      }
+    ],
+    "GG": [
+      {
+        "label": "A",
+        "amount": 10000.0
+      },
+      {
+        "label": "B",
+        "amount": 5000.0
+      }
+    ],
+    "HH": [
+      {
+        "label": "1",
+        "amount": 2500.0
+      },
+      {
+        "label": "2",
+        "amount": 5000.0
+      },
+      {
+        "label": "3",
+        "amount": 7500.0
+      },
+      {
+        "label": "4",
+        "amount": 10000.0
+      },
+      {
+        "label": "5",
+        "amount": 20000.0
+      },
+      {
+        "label": "6",
+        "amount": 30000.0
+      }
+    ],
+    "II": [
+      {
+        "label": "A",
+        "amount": 0.0
+      },
+      {
+        "label": "B",
+        "amount": 0.0
+      },
+      {
+        "label": "C",
+        "amount": 0.0
+      }
+    ],
+    "JJ": [
+      {
+        "label": "A",
+        "amount": 2000.0
+      },
+      {
+        "label": "B",
+        "amount": 1000.0
+      },
+      {
+        "label": "C",
+        "amount": 0
+      }
+    ],
+    "KK": [
+      {
+        "label": "A",
+        "amount": 0.0
+      },
+      {
+        "label": "B",
+        "amount": 0.0
+      },
+      {
+        "label": "C",
+        "amount": 0.0
+      }
+    ],
+    "LL": [
+      {
+        "label": "A",
+        "amount": 1000.0
+      },
+      {
+        "label": "B",
+        "amount": 3000.0
+      },
+      {
+        "label": "C",
+        "amount": 2000.0
+      }
+    ],
+    "MM": [
+      {
+        "label": "A",
+        "amount": 4000.0
+      },
+      {
+        "label": "B",
+        "amount": 3000.0
+      },
+      {
+        "label": "C",
+        "amount": 2000.0
+      }
+    ],
+    "NN": [
+      {
+        "label": "A",
+        "amount": 3000.0
+      },
+      {
+        "label": "B",
+        "amount": 1500.0
+      },
+      {
+        "label": "C",
+        "amount": 0.0
+      }
+    ],
+    "OO": [
+      {
+        "label": "A",
+        "amount": 500.0
+      },
+      {
+        "label": "B",
+        "amount": 0.0
+      },
+      {
+        "label": "C",
+        "amount": 0.0
+      }
+    ]
+  },
+  "positions": [
+    {
+      "title": "مسؤول المخازن",
+      "assignment": "Log",
+      "grade": 8,
+      "marketMinimum": 1300000.0,
+      "marketMaximum": 1800000.0
+    },
+    {
+      "title": "مكلف برمجة وتوزيع",
+      "assignment": "Log",
+      "grade": 7,
+      "marketMinimum": 1200000.0,
+      "marketMaximum": 1500000.0
+    },
+    {
+      "title": "عون برمجة وتوزيع",
+      "assignment": "Log",
+      "grade": 6,
+      "marketMinimum": 750000.0,
+      "marketMaximum": 900000.0
+    },
+    {
+      "title": "عون مخزن كلارك",
+      "assignment": "Log",
+      "grade": 3,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 900000.0
+    },
+    {
+      "title": "مكلف مخزن",
+      "assignment": "Log",
+      "grade": 6,
+      "marketMinimum": 712500.0,
+      "marketMaximum": 862500.0
+    },
+    {
+      "title": "أمين مخزن",
+      "assignment": "Log",
+      "grade": 3,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 900000.0
+    },
+    {
+      "title": "عون مخزن",
+      "assignment": "Log",
+      "grade": 4,
+      "marketMinimum": 450000.0,
+      "marketMaximum": 700000.0
+    },
+    {
+      "title": "عون ميدان",
+      "assignment": "Log",
+      "grade": 1,
+      "marketMinimum": 375000.0,
+      "marketMaximum": 600000.0
+    },
+    {
+      "title": "سائق وزن ثقيل",
+      "assignment": "Log",
+      "grade": 4,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 975000.0
+    },
+    {
+      "title": "سائق وزن ن ثقيل",
+      "assignment": "Log",
+      "grade": 4,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 862500.0
+    },
+    {
+      "title": "سائق متعدد المهام",
+      "assignment": "Log",
+      "grade": 2,
+      "marketMinimum": 450000.0,
+      "marketMaximum": 700000.0
+    },
+    {
+      "title": "مدير المبيعات",
+      "assignment": "DG",
+      "grade": 10,
+      "marketMinimum": 2000000.0,
+      "marketMaximum": 3000000.0
+    },
+    {
+      "title": "مسؤول فرع",
+      "assignment": "Vente",
+      "grade": 9,
+      "marketMinimum": 1600000.0,
+      "marketMaximum": 2800000.0
+    },
+    {
+      "title": "مدير المشتريات",
+      "assignment": "DG",
+      "grade": 10,
+      "marketMinimum": 2000000.0,
+      "marketMaximum": 3000000.0
+    },
+    {
+      "title": "مسؤول مبيعات",
+      "assignment": "Vente",
+      "grade": 8,
+      "marketMinimum": 1400000.0,
+      "marketMaximum": 2400000.0
+    },
+    {
+      "title": "مسؤول الاستثمارات",
+      "assignment": "DG",
+      "grade": 9,
+      "marketMinimum": 0,
+      "marketMaximum": 0
+    },
+    {
+      "title": "مكلف مكتب مبيعات",
+      "assignment": "Vente",
+      "grade": 8,
+      "marketMinimum": 1200000.0,
+      "marketMaximum": 1600000.0
+    },
+    {
+      "title": "مكلف قاعة البيع",
+      "assignment": "Vente",
+      "grade": 7,
+      "marketMinimum": 975000.0,
+      "marketMaximum": 1125000.0
+    },
+    {
+      "title": "عون مكتب مبيعات",
+      "assignment": "Vente",
+      "grade": 5,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 975000.0
+    },
+    {
+      "title": "عون استقبال",
+      "assignment": "Vente",
+      "grade": 4,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 750000.0
+    },
+    {
+      "title": "مكلف احصاء ومعلوماتية",
+      "assignment": "Vente",
+      "grade": 8,
+      "marketMinimum": 975000.0,
+      "marketMaximum": 1125000.0
+    },
+    {
+      "title": "مكلف متابعة ",
+      "assignment": "Vente",
+      "grade": 7,
+      "marketMinimum": 1200000.0,
+      "marketMaximum": 1800000.0
+    },
+    {
+      "title": "ممثل تجاري",
+      "assignment": "Vente",
+      "grade": 5,
+      "marketMinimum": 1200000.0,
+      "marketMaximum": 1800000.0
+    },
+    {
+      "title": "عون تجاري",
+      "assignment": "Vente",
+      "grade": 3,
+      "marketMinimum": 975000.0,
+      "marketMaximum": 1125000.0
+    },
+    {
+      "title": "مكلف تطوير منتج",
+      "assignment": "Vente",
+      "grade": 7,
+      "marketMinimum": 787500.0,
+      "marketMaximum": 937500.0
+    },
+    {
+      "title": "مكلف تسويق",
+      "assignment": "Vente",
+      "grade": 6,
+      "marketMinimum": 787500.0,
+      "marketMaximum": 937500.0
+    },
+    {
+      "title": "عون تسويق",
+      "assignment": "Vente",
+      "grade": 5,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 975000.0
+    },
+    {
+      "title": "مكلف مبيعات خارجية",
+      "assignment": "Vente",
+      "grade": 7,
+      "marketMinimum": 800000.0,
+      "marketMaximum": 1200000.0
+    },
+    {
+      "title": "عون مكتب مبيعات داخلية",
+      "assignment": "Vente",
+      "grade": 5,
+      "marketMinimum": 600000.0,
+      "marketMaximum": 975000.0
+    },
+    {
+      "title": "مسؤول المشتريات",
+      "assignment": "Achat",
+      "grade": 8,
+      "marketMinimum": 1400000.0,
+      "marketMaximum": 2400000.0
+    },
+    {
+      "title": "مكلف مشتريات",
+      "assignment": "Achat",
+      "grade": 7,
+      "marketMinimum": 975000.0,
+      "marketMaximum": 1125000.0
+    },
+    {
+      "title": "عون مشتريات",
+      "assignment": "Achat",
+      "grade": 6,
+      "marketMinimum": 750000.0,
+      "marketMaximum": 900000.0
+    },
+    {
+      "title": "عون إدارة مشتريات",
+      "assignment": "Achat",
+      "grade": 5,
+      "marketMinimum": 750000.0,
+      "marketMaximum": 900000.0
+    },
+    {
+      "title": "سائق مشتريات",
+      "assignment": "Achat",
+      "grade": 4,
+      "marketMinimum": 675000.0,
+      "marketMaximum": 862500.0
+    },
+    {
+      "title": "مدير مالية ومحاسبة",
+      "assignment": "DG",
+      "grade": 10,
+      "marketMinimum": 1600000.0,
+      "marketMaximum": 2800000.0
+    },
+    {
+      "title": "مسؤول مالية",
+      "assignment": "Finance",
+      "grade": 8,
+      "marketMinimum": 1300000.0,
+      "marketMaximum": 1800000.0
+    },
+    {
+      "title": "مكلف متابعة مالية",
+      "assignment": "Finance",
+      "grade": 7,
+      "marketMinimum": 1050000.0,
+      "marketMaximum": 1200000.0
+    },
+    {
+      "title": "محاسب",
+      "assignment": "Finance",
+      "grade": 6,
+      "marketMinimum": 975000.0,
+      "marketMaximum": 1125000.0
+    },
+    {
+      "title": "مساعد محاسب",
+      "assignment": "Finance",
+      "grade": 5,
+      "marketMinimum": 712500.0,
+      "marketMaximum": 862500.0
+    },
+    {
+      "title": "عون إداري",
+      "assignment": "Finance",
+      "grade": 4,
+      "marketMinimum": 712500.0,
+      "marketMaximum": 862500.0
+    },
+    {
+      "title": "مسؤول موارد بشرية",
+      "assignment": "DRH",
+      "grade": 8,
+      "marketMinimum": 1300000.0,
+      "marketMaximum": 1800000.0
+    },
+    {
+      "title": "مكلف موارد بشرية",
+      "assignment": "DRH",
+      "grade": 7,
+      "marketMinimum": 787500.0,
+      "marketMaximum": 937500.0
+    },
+    {
+      "title": "طباخ",
+      "assignment": "DRH",
+      "grade": 4,
+      "marketMinimum": 750000.0,
+      "marketMaximum": 900000.0
+    },
+    {
+      "title": "حارس",
+      "assignment": "DRH",
+      "grade": 3,
+      "marketMinimum": 487500.0,
+      "marketMaximum": 637500.0
+    },
+    {
+      "title": "مسؤول جميع المركبات",
+      "assignment": "DG",
+      "grade": 8,
+      "marketMinimum": 0,
+      "marketMaximum": 0
+    }
+  ],
+  "marketRows": [
+    {
+      "title": "مدير مبيعات ",
+      "department": "DG",
+      "grade": 10,
+      "minimum": 2000000.0,
+      "maximum": 3000000.0
+    },
+    {
+      "title": "مدير المشتريات",
+      "department": "DG",
+      "grade": 10,
+      "minimum": 2000000.0,
+      "maximum": 3000000.0
+    },
+    {
+      "title": "مدير المالية والمحاسبة",
+      "department": "DG",
+      "grade": 10,
+      "minimum": 1600000.0,
+      "maximum": 2800000.0
+    },
+    {
+      "title": "مدير التوزيع",
+      "department": "DG",
+      "grade": 10,
+      "minimum": 2000000.0,
+      "maximum": 3000000.0
+    },
+    {
+      "title": "مدير التصنيع",
+      "department": "DG",
+      "grade": 10,
+      "minimum": 2000000.0,
+      "maximum": 3000000.0
+    },
+    {
+      "title": "مدير موارد بشرية",
+      "department": "DG",
+      "grade": 9,
+      "minimum": 1600000.0,
+      "maximum": 2800000.0
+    },
+    {
+      "title": "مسؤول موارد بشرية",
+      "department": "DRH",
+      "grade": 7,
+      "minimum": 1300000.0,
+      "maximum": 1800000.0
+    },
+    {
+      "title": "مكلف التقنية IT",
+      "department": "DRH",
+      "grade": 7,
+      "minimum": 1050000.0,
+      "maximum": 1200000.0
+    },
+    {
+      "title": "مكلف الوسائل العامة",
+      "department": "DRH",
+      "grade": 6,
+      "minimum": 975000.0,
+      "maximum": 1125000.0
+    },
+    {
+      "title": "مكلف موارد بشرية",
+      "department": "DRH",
+      "grade": 5,
+      "minimum": 787500.0,
+      "maximum": 937500.0
+    },
+    {
+      "title": "طباخ",
+      "department": "DRH",
+      "grade": 5,
+      "minimum": 750000.0,
+      "maximum": 900000.0
+    },
+    {
+      "title": "حارس",
+      "department": "DRH",
+      "grade": 2,
+      "minimum": 487500.0,
+      "maximum": 637500.0
+    },
+    {
+      "title": "مسؤول مالية",
+      "department": "DFC",
+      "grade": 7,
+      "minimum": 1300000.0,
+      "maximum": 1800000.0
+    },
+    {
+      "title": "مكلف مالية",
+      "department": "DFC",
+      "grade": 7,
+      "minimum": 1050000.0,
+      "maximum": 1200000.0
+    },
+    {
+      "title": "محاسب",
+      "department": "DFC",
+      "grade": 6,
+      "minimum": 975000.0,
+      "maximum": 1125000.0
+    },
+    {
+      "title": "عون محاسب",
+      "department": "DFC",
+      "grade": 4,
+      "minimum": 712500.0,
+      "maximum": 862500.0
+    },
+    {
+      "title": "أمين صندوق",
+      "department": "DFC",
+      "grade": 6,
+      "minimum": 975000.0,
+      "maximum": 1125000.0
+    },
+    {
+      "title": "عون إداري",
+      "department": "DFC",
+      "grade": 4,
+      "minimum": 712500.0,
+      "maximum": 862500.0
+    },
+    {
+      "title": "مسؤول المشتريات",
+      "department": "Achat",
+      "grade": 8,
+      "minimum": 1400000.0,
+      "maximum": 2400000.0
+    },
+    {
+      "title": "مكلف مشتريات",
+      "department": "Achat",
+      "grade": 6,
+      "minimum": 975000.0,
+      "maximum": 1125000.0
+    },
+    {
+      "title": "مسؤول منتج",
+      "department": "Achat",
+      "grade": 7,
+      "minimum": 1300000.0,
+      "maximum": 1800000.0
+    },
+    {
+      "title": "عون مشتريات",
+      "department": "Achat",
+      "grade": 5,
+      "minimum": 750000.0,
+      "maximum": 900000.0
+    },
+    {
+      "title": "عون إدارة مشتريات",
+      "department": "Achat",
+      "grade": 5,
+      "minimum": 750000.0,
+      "maximum": 900000.0
+    },
+    {
+      "title": "سائق مشتريات",
+      "department": "Achat",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "مسؤول تسويق",
+      "department": "Marketing",
+      "grade": 7,
+      "minimum": 1300000.0,
+      "maximum": 1800000.0
+    },
+    {
+      "title": "مكلف تسويق",
+      "department": "Marketing",
+      "grade": 5,
+      "minimum": 787500.0,
+      "maximum": 937500.0
+    },
+    {
+      "title": "عون تسويق",
+      "department": "Marketing",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "عون وسائل التواصل الاجتماعي",
+      "department": "Marketing",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "مصمم Marketing",
+      "department": "Marketing",
+      "grade": 3,
+      "minimum": 600000.0,
+      "maximum": 900000.0
+    },
+    {
+      "title": "مصمم Packaging",
+      "department": "Marketing",
+      "grade": 3,
+      "minimum": 600000.0,
+      "maximum": 900000.0
+    },
+    {
+      "title": "مسؤول مبيعات",
+      "department": "Vente",
+      "grade": 8,
+      "minimum": 1400000.0,
+      "maximum": 2400000.0
+    },
+    {
+      "title": "مسؤول بيع الكتروني",
+      "department": "Vente",
+      "grade": 8,
+      "minimum": 1400000.0,
+      "maximum": 2400000.0
+    },
+    {
+      "title": "مسؤول B2B",
+      "department": "Vente",
+      "grade": 8,
+      "minimum": 1400000.0,
+      "maximum": 2400000.0
+    },
+    {
+      "title": "مكلف مكتب مبيعات",
+      "department": "Vente",
+      "grade": 7,
+      "minimum": 1200000.0,
+      "maximum": 1600000.0
+    },
+    {
+      "title": "ممثل تجاري",
+      "department": "Vente",
+      "grade": 4,
+      "minimum": 1200000.0,
+      "maximum": 1800000.0
+    },
+    {
+      "title": "مكلف قاعة البيع",
+      "department": "Vente",
+      "grade": 6,
+      "minimum": 975000.0,
+      "maximum": 1125000.0
+    },
+    {
+      "title": "عون تجاري داخلي",
+      "department": "Vente",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "عون تجاري خارجي",
+      "department": "Vente",
+      "grade": 5,
+      "minimum": 800000.0,
+      "maximum": 1200000.0
+    },
+    {
+      "title": "عون مكتب مبيعات",
+      "department": "Vente",
+      "grade": 5,
+      "minimum": 750000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "عون تجارة الكترونية",
+      "department": "Vente",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "عون وسائل التواصل الاجتماعي",
+      "department": "Vente",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "مسؤول المخازن",
+      "department": "Stock",
+      "grade": 7,
+      "minimum": 1300000.0,
+      "maximum": 1800000.0
+    },
+    {
+      "title": "مكلف برمجة وتوزيع",
+      "department": "Stock",
+      "grade": 7,
+      "minimum": 1200000.0,
+      "maximum": 1500000.0
+    },
+    {
+      "title": "مكلف مخزن",
+      "department": "Stock",
+      "grade": 4,
+      "minimum": 712500.0,
+      "maximum": 862500.0
+    },
+    {
+      "title": "سائق وزن خفيف",
+      "department": "Stock",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "أمين مخزن",
+      "department": "Stock",
+      "grade": 3,
+      "minimum": 600000.0,
+      "maximum": 900000.0
+    },
+    {
+      "title": "عون مخزن",
+      "department": "Stock",
+      "grade": 2,
+      "minimum": 450000.0,
+      "maximum": 660000.0
+    },
+    {
+      "title": "عون ميدان",
+      "department": "Stock",
+      "grade": 1,
+      "minimum": 420000.0,
+      "maximum": 600000.0
+    },
+    {
+      "title": "مسؤول مركز توزيع",
+      "department": "Dist",
+      "grade": 9,
+      "minimum": 1600000.0,
+      "maximum": 2800000.0
+    },
+    {
+      "title": "عون مبيعات داخلي",
+      "department": "Dist",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "مكلف مخزن",
+      "department": "Dist",
+      "grade": 4,
+      "minimum": 712500.0,
+      "maximum": 862500.0
+    },
+    {
+      "title": "عون مخزن",
+      "department": "Dist",
+      "grade": 2,
+      "minimum": 450000.0,
+      "maximum": 660000.0
+    },
+    {
+      "title": "عون ميدان",
+      "department": "Dist",
+      "grade": 1,
+      "minimum": 420000.0,
+      "maximum": 600000.0
+    },
+    {
+      "title": "سائق وزن خفيف",
+      "department": "Dist",
+      "grade": 4,
+      "minimum": 600000.0,
+      "maximum": 975000.0
+    },
+    {
+      "title": "مسؤول الإنتاج",
+      "department": "Industrie",
+      "grade": 9,
+      "minimum": 1600000.0,
+      "maximum": 2800000.0
+    },
+    {
+      "title": "عامل على آلة",
+      "department": "Industrie",
+      "grade": 6,
+      "minimum": 975000.0,
+      "maximum": 1125000.0
+    },
+    {
+      "title": "عامل",
+      "department": "Industrie",
+      "grade": 3,
+      "minimum": 600000.0,
+      "maximum": 900000.0
+    }
+  ],
+  "grades": [
+    {
+      "grade": 10,
+      "salary": 55000.0
+    },
+    {
+      "grade": 9,
+      "salary": 52500.0
+    },
+    {
+      "grade": 8,
+      "salary": 50000.0
+    },
+    {
+      "grade": 7,
+      "salary": 47500.0
+    },
+    {
+      "grade": 6,
+      "salary": 45000.0
+    },
+    {
+      "grade": 5,
+      "salary": 42500.0
+    },
+    {
+      "grade": 4,
+      "salary": 40000.0
+    },
+    {
+      "grade": 3,
+      "salary": 37500.0
+    },
+    {
+      "grade": 2,
+      "salary": 35000.0
+    },
+    {
+      "grade": 1,
+      "salary": 32500.0
+    }
+  ],
+  "lists": {
+    "assignment": [
+      "Achat",
+      "Vente",
+      "Log",
+      "Finance",
+      "DG",
+      "DRH"
+    ],
+    "bloodTypes": [
+      "O-",
+      "O+",
+      "B-",
+      "B+",
+      "A-",
+      "A+",
+      "AB-",
+      "AB+"
+    ],
+    "educationLevels": [
+      "Moyenne",
+      "Secondaire",
+      "Bac",
+      "Ts",
+      "Universitaire",
+      "Licence",
+      "Master",
+      "PHD"
+    ],
+    "status": [
+      "موجود",
+      "فترة تأقلم",
+      "استقالة",
+      "إقالة",
+      "فترة تأقلم غ مرضية",
+      "طالب"
+    ],
+    "workLocations": [
+      {
+        "label": "الحميز",
+        "amount": 0.0
+      },
+      {
+        "label": "SNTP",
+        "amount": 0.0
+      },
+      {
+        "label": "العلمة",
+        "amount": 5000.0
+      },
+      {
+        "label": "المركزية ",
+        "amount": 0
+      },
+      {
+        "label": "وهران",
+        "amount": 5000.0
+      }
+    ]
+  },
+  "parameters": {
+    "seniorityCapYears": 10,
+    "seniorityRate": 0.02,
+    "seniorityAsOfDate": "2026-11-08"
+  },
+  "jobsByAssignment": {
+    "Log": [
+      "مسؤول المخازن",
+      "مكلف برمجة وتوزيع",
+      "عون برمجة وتوزيع",
+      "عون مخزن كلارك",
+      "مكلف مخزن",
+      "أمين مخزن",
+      "عون مخزن",
+      "عون ميدان",
+      "سائق وزن ثقيل",
+      "سائق وزن ن ثقيل",
+      "سائق متعدد المهام"
+    ],
+    "Vente": [
+      "مسؤول فرع",
+      "مسؤول مبيعات",
+      "مكلف مكتب مبيعات",
+      "مكلف احصاء ومعلوماتية",
+      "مكلف قاعة البيع",
+      "عون مكتب مبيعات",
+      "عون استقبال",
+      "مكلف متابعة ",
+      "ممثل تجاري",
+      "عون تجاري",
+      "مكلف تطوير منتج",
+      "مكلف تسويق",
+      "عون تسويق",
+      "مكلف مبيعات خارجية",
+      "عون مكتب مبيعات داخلية"
+    ],
+    "Achat": [
+      "مسؤول المشتريات",
+      "مكلف مشتريات",
+      "عون مشتريات",
+      "عون إدارة مشتريات",
+      "سائق مشتريات"
+    ],
+    "Finance": [
+      "مسؤول مالية",
+      "مكلف متابعة مالية",
+      "محاسب",
+      "مساعد محاسب",
+      "عون إداري"
+    ],
+    "DRH": [
+      "مسؤول موارد بشرية",
+      "مكلف موارد بشرية",
+      "طباخ",
+      "حارس"
+    ],
+    "DG": [
+      "مدير مالية ومحاسبة",
+      "مدير المشتريات",
+      "مدير المبيعات",
+      "مسؤول الاستثمارات",
+      "مسؤول جميع المركبات"
+    ]
+  }
+}

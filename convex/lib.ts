@@ -20,6 +20,7 @@ export const ADMIN_PAGE_KEYS = [
   "admin-pointages",
   "admin-conges",
   "admin-salaires",
+  "admin-base-salaires",
   "admin-primes",
   "admin-calcul-primes",
   "admin-ordres",

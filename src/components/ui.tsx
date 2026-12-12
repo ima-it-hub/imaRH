@@ -18,20 +18,36 @@ export function StatCard({
   label,
   value,
   hint,
+  onClick,
 }: {
   label: string;
   value: string | number;
   hint?: string;
+  onClick?: () => void;
 }) {
-  return (
-    <Card>
+  const content = (
+    <>
       <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
         {label}
       </p>
       <p className="mt-2 text-2xl font-semibold text-zinc-900">{value}</p>
       {hint ? <p className="mt-1 text-xs text-zinc-500">{hint}</p> : null}
-    </Card>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full rounded-2xl border border-zinc-200 bg-white p-5 text-left shadow-sm transition hover:border-[#0088E8]/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0088E8]"
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <Card>{content}</Card>;
 }
 
 export function Badge({
